@@ -54,9 +54,9 @@ The seed is fixed in `ires/seed.py` (20261220) and set at the top of every entry
 ├── Makefile                 # make setup / score / train / submit / test
 ├── ires/                    # the library — import ires.*, no sys.path games
 │   ├── data.py              # loading, CELLS, FORBIDDEN_FEATURES
-│   ├── features.py          # featurize(sequences) -> DataFrame
+│   ├── features.py          # featurize(sequences) -> DataFrame, frame_for_model
 │   ├── scoring.py           # the four leaflet blocks, any cell types, files or arrays
-│   ├── cv.py                # GroupKFold on `cluster`
+│   ├── cv.py                # GroupKFold on `cluster`, pooled score + diagnostics
 │   ├── calibrate.py         # post-hoc calibration for S3
 │   ├── cli.py               # console-script shims
 │   └── models/
@@ -65,10 +65,10 @@ The seed is fixed in `ires/seed.py` (20261220) and set at the top of every entry
 │       ├── cnn.py           # CNN on one-hot sequence       <- negative result
 │       └── ridge.py         # ridge on NT embeddings        <- negative result
 ├── scripts/                 # thin CLIs over the library
-│   ├── train.py             # train.py <train.tsv> --model {gbm,cnn,ridge}
+│   ├── train.py             # train.py <train.tsv> --model {gbm,cnn,ridge} [--out]
 │   ├── score.py             # score any submission CSV against any labelled file
 │   ├── predict.py           # the deliverable inference script
-│   ├── evaluate.py
+│   ├── evaluate.py          # same CV, every model, with the raw metrics — work here
 │   └── validate_submission.py
 ├── notebooks/01_eda.ipynb   # recomputes in one run (Run All)
 ├── tests/
@@ -98,6 +98,59 @@ Grouped 5-fold `GroupKFold` on `cluster`, scored with our reimplementation of
 | constant `kappa` — the leaflet's floor | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 |
 
 Out-of-fold validation on training data, not a benchmark result.
+
+### Which script to work in
+
+`scripts/evaluate.py` is the experiment loop: it runs the grouped CV, prints the
+points *and* the raw metrics behind them, and writes nothing. It takes `--model`, so
+every model is measured the same way:
+
+```bash
+python scripts/evaluate.py data/WinOmicsHack_YP_IRES_train.tsv
+python scripts/evaluate.py data/WinOmicsHack_YP_IRES_train.tsv --model cnn
+```
+
+`scripts/train.py` runs the same cross-validation but prints only the points. Its
+reason to exist is `--out`: it refits on all 1686 rows and freezes that model for
+submission day. The frozen model is therefore never the one that was measured — the
+CV number estimates models fitted on 4/5 of the data, and the artefact saw all of it.
+
+Both take the model's input frame from `ires.features.frame_for_model`, so a model is
+never scored on an input its author did not expect.
+
+### How to read a CV number
+
+The headline is the **pooled** score: every row is predicted once, by the fold that
+held it out, and the scorer runs once over all 1686. That is how the benchmark is
+scored — one file, one metric — and it is steadier than averaging five folds, because
+`mtubes` has 207 actives in total and a Spearman over ~41 of them per fold is mostly
+noise. `scripts/evaluate.py` prints two diagnostics beside it (`ires.cv.cv_report`):
+
+```
+pooled                 S1 12.97/21  S2  6.21/18  S3  0.00/15  S4 15.64/21  = 34.82/75
+per-fold               35.30 +/- 0.71  (noise floor: a change under ~0.71 is not measurable here)
+   fold 0 … fold 4     35.17  34.20  35.10  35.69  36.35
+pooled, fold-z-scored  33.79/75   scale gap 1.04  (folds share a scale)
+   mtubes  fold means [-4.048, -4.273, -4.293, -4.223, -4.293]  spread 0.245 = 11% of sd
+   tcell   fold means [-3.401, -3.737, -3.751, -3.810, -3.681]  spread 0.409 = 17% of sd
+   hepa    fold means [-0.133, -0.052, -0.035, -0.031, -0.095]  spread 0.102 = 11% of sd
+```
+
+**Per-fold spread is the noise floor.** The pooled score has no error bar of its own;
+the fold-to-fold standard deviation, **0.71 points**, is the scale on which to read a
+claimed gain. Several improvements recorded below (`+0.47` for the noise-band weights,
+`+0.26` for the rank blend) are at or under it. They were measured as paired
+comparisons on identical folds, which is far more sensitive than this spread suggests,
+but anything in that range wants a multi-seed check before it is believed.
+
+**The scale gap is a flag, not a fix.** Pooling five models' outputs into one ranking
+assumes they are on a comparable scale; a systematically shifted fold would distort S1
+and S4. Re-scoring with each fold z-scored separately measures how much of the pooled
+number rests on that assumption. Here the gap is 1.04 points and fold means sit within
+11–17 % of a standard deviation, so the folds agree. Z-scoring *as the headline* is
+worse (33.79 vs 34.82): the between-fold differences in level are partly real signal,
+not drift. Watch the gap when a model trains less stably than `gbm` — the CNN is the
+obvious candidate.
 
 Timings: `gbm` trains in 14 s and predicts 430 rows in 0.5 s; `cnn` takes 261 s for
 all five folds on an RTX 5060 Ti. Nothing on the submission path imports torch, so a
@@ -255,11 +308,19 @@ to the metagenomic screening the task actually asks for.
 
 ## Tests
 
-`make test` — 27 tests, no organizers' data and no network, a few seconds.
+`make test` — 35 tests, no organizers' data and no network, a few seconds.
 
 `tests/test_scoring.py` guards the scoring invariants: the constant baseline must
 score exactly 0, a perfect prediction exactly 75, a shared positive rescaling must
-leave S1/S2/S4 untouched, and `cluster` must stay in `FORBIDDEN_FEATURES`.
+leave S1/S2/S4 untouched, and `cluster` must stay in `FORBIDDEN_FEATURES`. It also
+pins the universal scorer: rows join on `guid` and never on position, a single-cell
+subset drops block 4 instead of scoring it, and a rejected ratio becomes NaN rather
+than `-inf`.
+
+`tests/test_cv_report.py` guards the diagnostics: the pooled score must stay bit-equal
+to what `cv_score` returned before they existed, every row must carry exactly one fold
+id, and the scale flag must widen when one fold's predictions are deliberately shifted —
+a flag that cannot fire is not a flag.
 
 `tests/test_inference_roundtrip.py` drives train → freeze → predict → validate on
 synthetic data, because that chain is what runs once, under time pressure, on an
@@ -281,3 +342,35 @@ Second verified environment (main PC, RTX 5060 Ti, sm_120): python 3.10.16,
 numpy 2.1.3, pandas 2.3.3, scikit-learn 1.7.2, scipy 1.15.2, lightgbm 4.7.0,
 torch 2.11.0+cu128, transformers 5.20.2. The `gbm` total there is 36.02 against the
 laptop's 35.85 — library-version noise, not a change in method.
+
+## Changelog
+
+Changes on the `experiments` branch, branched from `main` at `fcd9f76` and merged with
+`main` at `99f6dad` (the universal scorer, the fine-tune result, the README
+translation). Neither touches the model, the features or the submission path: `gbm`
+scores the same 34.82/75 raw and 36.02/75 calibrated before and after, and the tests
+pin that. The two lines of work are disjoint — `scoring.py` is his, `cv.py` is this
+branch's — so the only merge conflict was in this file.
+
+**Measurement diagnostics beside the pooled score** (`ires/cv.py`,
+`scripts/evaluate.py`, `tests/test_cv_report.py`). The pooled out-of-fold score stays
+the headline, but it carried no error bar and silently assumed the five folds share a
+scale. `cv_report` now also reports the per-fold spread — **0.71 points for `gbm`**,
+which is the floor under which a claimed gain is not measurable here — and a scale
+flag, the gap between the pooled score and the same score with each fold z-scored
+separately. The gap is 1.04 and fold means sit within 11–17 % of a standard deviation,
+so the folds agree. Z-scoring as the headline is worse (33.79 vs 34.82), so this is a
+flag, not a fix. `oof_predictions` keeps its signature; `with_folds` is opt-in. See
+*How to read a CV number*.
+
+**`evaluate.py` measures any model** (`scripts/evaluate.py`, `ires/features.py`,
+`scripts/train.py`). It was hard-coded to `IresModel`, so anything but `gbm` had to go
+through `train.py`, which prints points alone — and points are clipped, so S3 reads
+0.00 whether the RMSE is 2.07 or 0.70. The raw metrics were missing exactly where they
+are most needed: on a model that is new or broken. `evaluate.py` now takes `--model`,
+and rejects `--delta-weight`/`--actives-weight` for models that have no such knobs
+instead of ignoring them. The choice of input frame moved out of `train.py` into
+`ires.features.frame_for_model`, so both scripts read it from one place rather than
+from two copies that can drift.
+
+This branch adds 8 tests; with the 8 that came from `main`, the suite is 19 → 35.
