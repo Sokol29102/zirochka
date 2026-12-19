@@ -291,3 +291,32 @@ Second verified environment (main PC, RTX 5060 Ti, sm_120): python 3.10.16,
 numpy 2.1.3, pandas 2.3.3, scikit-learn 1.7.2, scipy 1.15.2, lightgbm 4.7.0,
 torch 2.11.0+cu128, transformers 5.20.2. The `gbm` total there is 36.02 against the
 laptop's 35.85 — library-version noise, not a change in method.
+
+## Changelog
+
+Changes on the `experiments` branch, on top of `main` at `fcd9f76`. Neither touches
+the model, the features or the submission path: `gbm` scores the same 34.82/75 raw and
+36.02/75 calibrated before and after, and the tests pin that.
+
+**Measurement diagnostics beside the pooled score** (`ires/cv.py`,
+`scripts/evaluate.py`, `tests/test_cv_report.py`). The pooled out-of-fold score stays
+the headline, but it carried no error bar and silently assumed the five folds share a
+scale. `cv_report` now also reports the per-fold spread — **0.71 points for `gbm`**,
+which is the floor under which a claimed gain is not measurable here — and a scale
+flag, the gap between the pooled score and the same score with each fold z-scored
+separately. The gap is 1.04 and fold means sit within 11–17 % of a standard deviation,
+so the folds agree. Z-scoring as the headline is worse (33.79 vs 34.82), so this is a
+flag, not a fix. `oof_predictions` keeps its signature; `with_folds` is opt-in. See
+*How to read a CV number*.
+
+**`evaluate.py` measures any model** (`scripts/evaluate.py`, `ires/features.py`,
+`scripts/train.py`). It was hard-coded to `IresModel`, so anything but `gbm` had to go
+through `train.py`, which prints points alone — and points are clipped, so S3 reads
+0.00 whether the RMSE is 2.07 or 0.70. The raw metrics were missing exactly where they
+are most needed: on a model that is new or broken. `evaluate.py` now takes `--model`,
+and rejects `--delta-weight`/`--actives-weight` for models that have no such knobs
+instead of ignoring them. The choice of input frame moved out of `train.py` into
+`ires.features.frame_for_model`, so both scripts read it from one place rather than
+from two copies that can drift.
+
+Test count went 19 → 27.
