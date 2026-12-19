@@ -1,0 +1,6 @@
+calibration: lambda=0.25 (grid on the pooled OOF would take 0.3), centers=mtubes=-1.219, tcell=-0.428, hepa=0.339
+grouped CV, raw         S1 13.16/21  S2  6.86/18  S3  0.00/15  S4 16.15/21  = 36.17/75
+grouped CV, calibrated  S1 13.16/21  S2  6.86/18  S3  1.49/15  S4 16.15/21  = 37.65/75
+per-fold total          38.46 +- 1.87  [38.26 35.34 39.35 40.13 39.23]
+   a difference under about 1 point is inside this spread
+wrote models\final_fitted.pkl (423s total)

@@ -17,8 +17,24 @@ from ires.model import IresModel
 from ires.scoring import score
 from ires.seed import SEED, set_global_seed
 
-DELTA_WEIGHT = 0.6
-ACTIVES_WEIGHT = 0.4
+# Fitted, not hand-picked: see notes/blend-weights.md. The blend is linear in
+# the three head families, so component-level OOF predictions let the weights be
+# chosen against the real scorer. Nested inside every fold -- the training rows'
+# components are themselves out of fold, and weights, lambda and centers are
+# chosen on those alone -- the fitted weights beat the previous 0.6/0.4 by +0.20
+# over three shuffled partitions, positive on all three, against an oracle
+# ceiling of +0.30. That is inside the +-1.2 between-fold spread, so it is not a
+# point to claim; what is solid is the direction. All fifteen folds wanted w_d
+# in 0.3-0.4 and w_a in 0.1-0.3, i.e. both old constants were too high, and the
+# modal pair scores +0.34 on the pooled OOF of all three partitions.
+DELTA_WEIGHT = 0.35
+ACTIVES_WEIGHT = 0.2
+# Chosen, not fitted. `fit_calibration` searches lambda on the whole OOF with
+# the labels in hand; choosing it inside the fold instead costs 0.17, because
+# the grid moves it to 0.3 on about half the folds and 0.3 is slightly wrong.
+# A constant is both honest and better, so the grid result is printed for
+# comparison and then ignored.
+LAMBDA = 0.25
 # Both measured as paired per-partition gains over three shuffled grouped-CV
 # partitions: rank targets +0.21, rank + huber deltas +0.28, positive on every
 # partition.  Huber on its own is +0.01, i.e. nothing; it only helps on top of
@@ -55,8 +71,10 @@ def main() -> int:
     t0 = time.time()
     oof = oof_predictions(X, y, df["cluster"].to_numpy(),
                           build_model, args.splits)
-    centers, lam = fit_calibration(oof, y)
-    print(f"calibration: lambda={lam}, centers=" +
+    centers, grid_lam = fit_calibration(oof, y)
+    lam = LAMBDA
+    print(f"calibration: lambda={lam} (grid on the pooled OOF would take "
+          f"{grid_lam}), centers=" +
           ", ".join(f"{c}={centers[c]:.3f}" for c in CELLS))
     from ires.calibrate import apply_calibration
     print("grouped CV, raw        ", score(y, oof))

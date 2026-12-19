@@ -1,0 +1,6 @@
+calibration: lambda=0.25 (grid on the pooled OOF would take 0.25), centers=mtubes=-1.195, tcell=-0.463, hepa=0.334
+grouped CV, raw         S1 12.83/21  S2  7.07/18  S3  0.00/15  S4 15.96/21  = 35.85/75
+grouped CV, calibrated  S1 12.83/21  S2  7.07/18  S3  1.65/15  S4 15.96/21  = 37.51/75
+per-fold total          38.15 +- 1.36  [38.   35.9  38.49 39.46 38.87]
+   a difference under about 1 point is inside this spread
+wrote C:\Users\user\AppData\Local\Temp\claude\s\242181165767\scratchpad\old.pkl (336s total)
