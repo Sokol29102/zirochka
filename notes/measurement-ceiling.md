@@ -106,3 +106,26 @@ the published table can rule one out. The one question worth putting to the
 organizers is still the one in `FOR_CLAUDE.md`: was the 15 % measured or
 assumed, were the repeats technical or biological, and does it include the
 reference.
+
+## Cross-check against the independent run on the other machine
+
+`notes/reliability-ceiling.md` answers the same question from the other
+direction, and the two were run without knowledge of each other. They agree
+closely enough that the agreement is itself evidence:
+
+| | that note | this note |
+|---|---|---|
+| organizers' own noise figure | S2 cap 17.56/18, r_max 0.982 / 0.987 / 0.958 | S2 cap 17.39/18, rho 0.969 / 0.981 / 0.949 |
+| pessimistic, from cluster spread | S2 cap **15.22/18** | at sigma 0.306: S2 cap **15.20/18** |
+
+The small shortfall in the first row is expected and is the one methodological
+difference worth keeping: this note selects the active set on the *redrawn
+noisy* value, as the scoring does, so the noise enters the selection as well as
+the ranking. That costs about 0.013 of rho. The second row lands on the same
+number to two decimals by two different routes.
+
+What this note adds on top of that one: the inverse question (what RSD would be
+needed to explain the observed rho -- 4x to 16x the assumed one), the ceiling on
+all four blocks in the scorer's own units rather than S2 alone, the ladder over
+four readings of "15 % RSD", and the correction that within-cluster spread is an
+upper bound on sigma rather than a lower one.
