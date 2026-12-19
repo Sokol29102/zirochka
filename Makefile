@@ -5,10 +5,12 @@
 TRAIN    ?= data/WinOmicsHack_YP_IRES_train.tsv
 TEMPLATE ?= data/submission_template.csv
 MODEL    ?= models/final.pkl
+SUB      ?= submission_zirochka.csv
+TRUTH    ?= $(TRAIN)
 OUT      ?= submission_zirochka.csv
 PY       ?= python
 
-.PHONY: help setup score train submit test notebook all
+.PHONY: help setup setup-all score score-file train submit test notebook all
 
 help:
 	@echo "make setup                 install the core package (editable)"
@@ -16,6 +18,7 @@ help:
 	@echo "make score  TRAIN=...      grouped-CV score, no artefact written"
 	@echo "make train  TRAIN=...      fit on all data, write $(MODEL)"
 	@echo "make submit TEMPLATE=...   predict and validate into $(OUT)"
+	@echo "make score-file SUB=... TRUTH=...   score a submission CSV against labels"
 	@echo "make test                  run the test suite"
 	@echo "make all    TRAIN=... TEMPLATE=...   train, submit, validate"
 
@@ -27,6 +30,9 @@ setup-all:
 
 score:
 	$(PY) scripts/train.py $(TRAIN)
+
+score-file:
+	$(PY) scripts/score.py $(SUB) --truth $(TRUTH)
 
 train:
 	$(PY) scripts/train.py $(TRAIN) --out $(MODEL)

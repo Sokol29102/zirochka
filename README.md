@@ -40,6 +40,7 @@ Every script also takes explicit paths and runs from any directory:
 python scripts/train.py   /any/path/train.tsv --out models/final.pkl
 python scripts/predict.py --model models/final.pkl --template <benchmark>.csv --out submission_zirochka.csv
 python scripts/validate_submission.py submission_zirochka.csv --template <benchmark>.csv
+python scripts/score.py   submission_zirochka.csv --truth <labelled>.csv
 ```
 
 The seed is fixed in `ires/seed.py` (20261220) and set at the top of every entry point.
@@ -52,7 +53,7 @@ The seed is fixed in `ires/seed.py` (20261220) and set at the top of every entry
 ├── ires/                    # the library — import ires.*, no sys.path games
 │   ├── data.py              # loading, CELLS, FORBIDDEN_FEATURES
 │   ├── features.py          # featurize(sequences) -> DataFrame, frame_for_model
-│   ├── scoring.py           # the four leaflet blocks
+│   ├── scoring.py           # the four leaflet blocks, any cell types, files or arrays
 │   ├── cv.py                # GroupKFold on `cluster`, pooled score + diagnostics
 │   ├── calibrate.py         # post-hoc calibration for S3
 │   ├── cli.py               # console-script shims
@@ -63,6 +64,7 @@ The seed is fixed in `ires/seed.py` (20261220) and set at the top of every entry
 │       └── ridge.py         # ridge on NT embeddings        <- negative result
 ├── scripts/                 # thin CLIs over the library
 │   ├── train.py             # train.py <train.tsv> --model {gbm,cnn,ridge} [--out]
+│   ├── score.py             # score any submission CSV against any labelled file
 │   ├── predict.py           # the deliverable inference script
 │   ├── evaluate.py          # same CV, every model, with the raw metrics — work here
 │   └── validate_submission.py
@@ -89,7 +91,8 @@ Grouped 5-fold `GroupKFold` on `cluster`, scored with our reimplementation of
 | **`gbm`, calibrated — submission model** | 12.97 | 6.21 | 1.19 | 15.64 | **36.02** |
 | `gbm`, before calibration | 12.97 | 6.21 | 0.00 | 15.64 | 34.82 |
 | `cnn`, calibrated | 9.94 | 2.75 | 0.25 | 11.66 | 24.60 |
-| `ridge` (NT-500M embeddings) | 8.81 | 2.79 | 0.00 | 10.06 | 21.66 |
+| `ridge` (NT-500M frozen embeddings) | 8.81 | 2.79 | 0.00 | 10.06 | 21.66 |
+| NT-500M fine-tuned end to end, sequence only | 9.12 | 2.29 | 0.00 | 11.31 | 22.72 |
 | constant `kappa` — the leaflet's floor | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 |
 
 Out-of-fold validation on training data, not a benchmark result.
@@ -168,6 +171,38 @@ frozen submission.
    regressor fitted on a 12 %-active population barely ranks inside that minority.
 3. **Calibration** (`ires/calibrate.py`) — see trap 2.
 
+## Scoring
+
+`ires/scoring.py` is the leaflet reimplemented, and it is deliberately the one
+piece that imports no model code — it can be lifted out of this repository and
+pointed at anyone's predictions. Four jobs use it, so it takes all four shapes:
+
+```python
+from ires.scoring import score, score_frame, score_submission
+
+score(y_true, y_pred)                        # dicts of log2, grouped CV
+score(y_true, y_pred, cells=("hepa",))       # bonus specialist: S4 dropped, max 18
+score_frame(truth_df, pred_df)               # DataFrames of ratios, joined on guid
+score_submission("submission.csv", "truth.tsv")   # the files themselves
+```
+
+```bash
+python scripts/score.py submission_zirochka.csv --truth data/train.tsv
+python scripts/score.py sub.csv --truth truth.csv --cells hepa --json breakdown.json
+```
+
+Three things it refuses to get wrong:
+
+- **Rows join on `guid`, never on position.** A submission sorted differently
+  from the truth has the right shape and the right columns and would score like
+  noise. On our own data, positional matching scores **0.60** where the join
+  scores **61.51**.
+- **A subset shrinks the maximum.** The bonus model is scored on the same metrics
+  minus block 4, so `cells=("hepa",)` reports `x/18`, not `x/75`.
+- **A non-positive ratio becomes NaN, not `-inf`.** The scorer rejects such a row;
+  as `-inf` it would poison every mean it entered and the block would return a
+  number instead of excluding the row.
+
 ## Four traps in the data
 
 **1. `cluster` is a label leak.** Cluster ids were assigned in descending hepatocyte
@@ -243,12 +278,23 @@ to the metagenomic screening the task actually asks for.
   dropping them outright is worse (+0.22).
 - **S2 is where the headroom is** (6.21 of 18). Spearman among actives is 0.08 / 0.21 /
   0.43: within the active set the model barely ranks.
-- **Sequence models do not help.** Both the CNN and NT-500M embeddings lose by ~12
-  points, and concatenating the embeddings to the tabular features makes things *worse*
-  (33.08 → 32.02). A rank-level blend buys at most +0.26, inside seed noise. 1686 rows
-  over 1522 independent clusters is far too little, and the dominant predictor is not
-  in the sequence. Both are kept in `ires/models/` so the result stays reproducible
+- **Sequence models do not help, and we tested that properly.** The CNN and frozen
+  NT-500M embeddings both lose by ~12 points, and concatenating the embeddings to the
+  tabular features makes things *worse* (33.08 → 32.02); a rank-level blend buys at most
+  +0.26, inside seed noise. The strongest version of the objection — that a frozen
+  encoder is the wrong test — was then checked directly: a full end-to-end fine-tune of
+  NT-500M (3 epochs, grouped 5-fold, backbone lr 1e-5) **with no length input at all**
+  scores **22.72**, against **24.95** for the 106 handcrafted features with length
+  likewise removed. A 500M-parameter genomic foundation model, fully fine-tuned, extracts
+  slightly *less* from the sequence than the handcrafted features do. 1686 rows over 1522
+  independent clusters is simply too little, and the dominant predictor is not in the
+  sequence. The two baselines are kept in `ires/models/` so this stays reproducible
   instead of becoming folklore.
+
+  One detail worth keeping, though: that fine-tune earns **11.31 of 21 on block 4** from
+  sequence alone. The sequence carries real information about how cell types *differ*,
+  even while it says little about absolute activity (hepa S1 only 1.97/7). If there is
+  headroom anywhere in a sequence model, it is in S4, not S1-S3.
 - **Taxonomy is inferred, not sourced**, per the organizers, so it is not used — and it
   will not be present on the benchmark.
 - **The extension RNA-seq is one study per cell type**, so cell type and study are
@@ -260,11 +306,14 @@ to the metagenomic screening the task actually asks for.
 
 ## Tests
 
-`make test` — 27 tests, no organizers' data and no network, a few seconds.
+`make test` — 35 tests, no organizers' data and no network, a few seconds.
 
 `tests/test_scoring.py` guards the scoring invariants: the constant baseline must
 score exactly 0, a perfect prediction exactly 75, a shared positive rescaling must
-leave S1/S2/S4 untouched, and `cluster` must stay in `FORBIDDEN_FEATURES`.
+leave S1/S2/S4 untouched, and `cluster` must stay in `FORBIDDEN_FEATURES`. It also
+pins the universal scorer: rows join on `guid` and never on position, a single-cell
+subset drops block 4 instead of scoring it, and a rejected ratio becomes NaN rather
+than `-inf`.
 
 `tests/test_inference_roundtrip.py` drives train → freeze → predict → validate on
 synthetic data, because that chain is what runs once, under time pressure, on an
@@ -294,9 +343,12 @@ laptop's 35.85 — library-version noise, not a change in method.
 
 ## Changelog
 
-Changes on the `experiments` branch, on top of `main` at `fcd9f76`. Neither touches
+Changes on the `experiments` branch, branched from `main` at `fcd9f76` and merged with
+`main` at `295bc59` (the universal scorer and the fine-tune result). Neither touches
 the model, the features or the submission path: `gbm` scores the same 34.82/75 raw and
-36.02/75 calibrated before and after, and the tests pin that.
+36.02/75 calibrated before and after, and the tests pin that. The two lines of work are
+disjoint — `scoring.py` is his, `cv.py` is this branch's — so the only merge conflict
+was in this file.
 
 **Measurement diagnostics beside the pooled score** (`ires/cv.py`,
 `scripts/evaluate.py`, `tests/test_cv_report.py`). The pooled out-of-fold score stays
@@ -319,4 +371,4 @@ instead of ignoring them. The choice of input frame moved out of `train.py` into
 `ires.features.frame_for_model`, so both scripts read it from one place rather than
 from two copies that can drift.
 
-Test count went 19 → 27.
+This branch adds 8 tests; with the 8 that came from `main`, the suite is 19 → 35.
