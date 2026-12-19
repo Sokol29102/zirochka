@@ -17,17 +17,22 @@ import numpy as np
 import pandas as pd
 from lightgbm import LGBMRegressor
 
-from ..data import CELLS
-from ..scoring import R_LO
-from ..seed import SEED
+from .data import CELLS
+from .scoring import R_LO
+from .seed import SEED
 
 PAIRS = (("mtubes", "tcell"), ("mtubes", "hepa"), ("tcell", "hepa"))
 
 PARAMS = dict(
     n_estimators=600,
     learning_rate=0.03,
-    num_leaves=31,
-    min_child_samples=25,
+    # Capacity was the single biggest lever left. Pooled grouped CV over
+    # num_leaves 31 / 63 / 127 / 255: 36.03 / 36.70 / 37.13 / 37.38. Each step
+    # is inside the between-fold spread on its own, but the trend is monotone
+    # across all four scoring blocks, which is what a capacity gain looks like
+    # and what noise does not.
+    num_leaves=255,
+    min_child_samples=5,
     subsample=0.8,
     subsample_freq=1,
     colsample_bytree=0.6,
@@ -38,7 +43,17 @@ PARAMS = dict(
 )
 
 
-ACTIVES_PARAMS = {**PARAMS, "n_estimators": 300, "min_child_samples": 10}
+# Deliberately NOT derived from PARAMS. The mtubes actives head is fitted on
+# 207 rows; inheriting a large num_leaves lets it memorise instead of rank, in
+# the one head whose entire job is block S2. These are its own numbers and a
+# sweep over PARAMS must not reach them -- see `actives_params` below.
+ACTIVES_PARAMS = {
+    **{k: v for k, v in PARAMS.items()
+       if k not in ("num_leaves", "min_child_samples", "n_estimators")},
+    "n_estimators": 300,
+    "num_leaves": 15,
+    "min_child_samples": 20,
+}
 
 # Rows whose measured log2 sits inside +/- R_LO are inside the assay's own noise
 # floor (15 % RSD over n=3 replicates). Scoring still labels them active or not
@@ -55,6 +70,19 @@ def _sample_weights(target: np.ndarray) -> np.ndarray:
     return w
 
 
+# A difference of two independent measurements carries sqrt(2) times the noise
+# of one, so deltas below this are not distinguishable from zero. It matters
+# most for the mtubes-tcell pair, the weakest of the three in block S4: 133 of
+# its 1686 deltas sit inside the floor, against 35 and 33 for the other pairs.
+DELTA_FLOOR = R_LO * float(np.sqrt(2))
+
+
+def _delta_weights(delta: np.ndarray) -> np.ndarray:
+    w = np.ones(len(delta))
+    w[np.isfinite(delta) & (np.abs(delta) <= DELTA_FLOOR)] = NOISE_BAND_WEIGHT
+    return w
+
+
 @dataclass
 class IresModel:
     """`delta_weight` blends the direct per-cell predictions with what the
@@ -63,9 +91,12 @@ class IresModel:
     delta_weight: float = 0.0
     actives_weight: float = 0.0
     params: dict | None = None
+    actives_params: dict | None = None
+    actives_stat_splits: int = 3
 
     def __post_init__(self) -> None:
         self.params_ = {**PARAMS, **(self.params or {})}
+        self.actives_params_ = {**ACTIVES_PARAMS, **(self.actives_params or {})}
         self.cell_models_: dict[str, LGBMRegressor] = {}
         self.delta_models_: dict[tuple[str, str], LGBMRegressor] = {}
         self.actives_models_: dict[str, LGBMRegressor] = {}
@@ -83,16 +114,18 @@ class IresModel:
             for a, b in PAIRS:
                 ta, tb = np.asarray(y[a], float), np.asarray(y[b], float)
                 m = np.isfinite(ta) & np.isfinite(tb)
-                self.delta_models_[(a, b)] = LGBMRegressor(**self.params_).fit(X[m], (ta - tb)[m])
+                d = (ta - tb)[m]
+                self.delta_models_[(a, b)] = LGBMRegressor(**self.params_).fit(
+                    X[m], d, sample_weight=_delta_weights(d))
         if self.actives_weight > 0:
             for cell in CELLS:
                 t = np.asarray(y[cell], float)
                 m = np.isfinite(t) & (t > 0)
-                mdl = LGBMRegressor(**{**ACTIVES_PARAMS, **(self.params or {})}).fit(
-                    X[m], t[m], sample_weight=_sample_weights(t[m]))
+                w = _sample_weights(t[m])
+                mdl = LGBMRegressor(**self.actives_params_).fit(X[m], t[m], sample_weight=w)
                 self.actives_models_[cell] = mdl
-                raw = mdl.predict(X)
-                self.actives_stats_[cell] = (float(raw.mean()), float(raw.std()) or 1.0)
+                self._fitting_cell_ = cell
+                self.actives_stats_[cell] = self._actives_stats(X, m, t, w)
         return self
 
     def predict(self, X: pd.DataFrame) -> dict[str, np.ndarray]:
@@ -113,6 +146,34 @@ class IresModel:
         w = self.delta_weight
         out = {c: (1 - w) * direct[c] + w * (level + offs[c]) for c in CELLS}
         return self._add_actives(X, out)
+
+    def _actives_stats(self, X: pd.DataFrame, m: np.ndarray, t: np.ndarray,
+                       w: np.ndarray) -> tuple[float, float]:
+        """Mean and sd of the actives head's predictions, taken out of fold.
+
+        Taking them in sample -- predicting the very rows the head was just
+        fitted on -- overstates the spread, so the z-score added at
+        `actives_weight` sits on a different scale at benchmark time than it
+        did when the weight was chosen. These inner folds are grouped by row
+        order only, which is enough because the statistic is a mean and an sd,
+        not a prediction.
+        """
+        k = max(2, int(self.actives_stat_splits))
+        idx = np.flatnonzero(m)
+        mdl = self.actives_models_[self._fitting_cell_]
+        if self.actives_stat_splits < 2 or len(idx) < 3 * k:
+            raw = mdl.predict(X)          # legacy, in-sample
+            return float(raw.mean()), float(raw.std()) or 1.0
+        rng = np.random.RandomState(self.params_.get("random_state", SEED))
+        order = rng.permutation(len(idx))
+        preds = np.empty(len(idx))
+        for f in range(k):
+            te = order[f::k]
+            tr = np.concatenate([order[j::k] for j in range(k) if j != f])
+            sub = LGBMRegressor(**self.actives_params_).fit(
+                X.iloc[idx[tr]], t[idx[tr]], sample_weight=w[tr])
+            preds[te] = sub.predict(X.iloc[idx[te]])
+        return float(preds.mean()), float(preds.std()) or 1.0
 
     def _add_actives(self, X: pd.DataFrame, out: dict[str, np.ndarray]) -> dict[str, np.ndarray]:
         if self.actives_weight <= 0:

@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse, sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 import numpy as np
 import pandas as pd
@@ -48,10 +49,25 @@ def main() -> int:
         t = t[t["sequence"].str.strip() != ""]
         if len(t) != len(df):
             errors.append(f"row count {len(df)} does not match template's {len(t)}")
-        elif not (t["guid"].to_numpy() == df["guid"].to_numpy()).all():
-            errors.append("guids differ from the template, or are in a different order")
-        elif not (t["sequence"].to_numpy() == df["sequence"].to_numpy()).all():
-            errors.append("sequences were altered relative to the template")
+        missing = set(t["guid"]) - set(df["guid"])
+        extra = set(df["guid"]) - set(t["guid"])
+        if missing:
+            errors.append(f"{len(missing)} template guids are absent, e.g. {sorted(missing)[:3]}")
+        if extra:
+            errors.append(f"{len(extra)} guids are not in the template, e.g. {sorted(extra)[:3]}")
+        if not missing and not extra:
+            # Same set of guids. Order is a separate question: a scorer that
+            # joins by guid does not care, but one that matches by position
+            # would score a reordered file near zero without raising anything,
+            # so we refuse to ship a file whose order differs from the template.
+            if not (t["guid"].to_numpy() == df["guid"].to_numpy()).all():
+                errors.append("guids are in a different order from the template")
+            else:
+                seq_t = t.set_index("guid")["sequence"].str.upper()
+                seq_d = df.set_index("guid")["sequence"].fillna("").str.upper()
+                changed = (seq_t != seq_d.reindex(seq_t.index)).sum()
+                if changed:
+                    errors.append(f"{int(changed)} sequences were altered relative to the template")
 
     for e in errors:
         print(f"ERROR {e}", file=sys.stderr)

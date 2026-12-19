@@ -7,12 +7,12 @@ has 270, the scoring leaflet states the benchmark is 430.
 """
 from __future__ import annotations
 
-import argparse
-import pickle
-import time
+import argparse, pickle, sys, time
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
+import numpy as np
 import pandas as pd
 from ires.calibrate import apply_calibration, to_ratio
 from ires.data import CELLS, SUBMISSION_COLS
@@ -36,9 +36,11 @@ def main() -> int:
     if list(df.columns) != list(SUBMISSION_COLS):
         raise SystemExit(f"template columns are {list(df.columns)}, "
                          f"expected {list(SUBMISSION_COLS)}")
-    df = df[df["sequence"].str.strip() != ""]
+    df = df[df["sequence"].str.strip() != ""].reset_index(drop=True)
     if df.empty:
         raise SystemExit("template has no sequences to predict on")
+    if df["guid"].duplicated().any():
+        raise SystemExit("template has duplicate guids; a join by guid would be ambiguous")
 
     X = featurize(df["sequence"])
     X = X[art["feature_names"]]
@@ -46,9 +48,16 @@ def main() -> int:
     log2 = apply_calibration(log2, art["centers"], art["lambda"])
     ratios = to_ratio(log2)
 
+    # Built row-by-row from the template frame itself, so guid, sequence and
+    # prediction can never drift apart. Nothing in this pipeline joins two
+    # frames by position: a differently sorted file would keep the right shape
+    # and the right columns and score near zero, with no error anywhere.
     out = df[["guid", "sequence"]].copy()
     for c in CELLS:
-        out[f"rel_{c}"] = ratios[c]
+        values = np.asarray(ratios[c], float)
+        if len(values) != len(out):
+            raise SystemExit(f"internal error: {len(values)} predictions for {len(out)} rows")
+        out[f"rel_{c}"] = values
     out = out[list(SUBMISSION_COLS)]
     out.to_csv(args.out, index=False)
     print(f"wrote {args.out}: {len(out)} rows in {time.time()-t0:.1f}s")

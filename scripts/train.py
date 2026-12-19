@@ -1,66 +1,60 @@
-"""Train one model, score it with grouped CV, and optionally freeze it.
-
-    python scripts/train.py <train.tsv>                       # gbm, the submission model
-    python scripts/train.py <train.tsv> --model cnn           # CNN baseline
-    python scripts/train.py <train.tsv> --model ridge         # NT embeddings + ridge
+"""Fit the final model on all training data and save it with its calibration.
     python scripts/train.py <train.tsv> --out models/final.pkl
-
-Scoring always uses fold-recomputed `R_hi`. The leaflet's `R_hi` cannot be
-reproduced from the training split (see README), so scoring a local fold with
-the leaflet constants reports a flat 0 on S3 and measures nothing.
 """
 from __future__ import annotations
 
-import argparse
-import pickle
-import time
+import argparse, pickle, sys, time
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-
-from ires.calibrate import apply_calibration, fit_calibration
-from ires.cv import oof_predictions
+import numpy as np
+from ires.calibrate import fit_calibration
+from ires.cv import oof_predictions, per_fold_scores
 from ires.data import CELLS, load_train
-from ires.features import frame_for_model
-from ires.models import MODELS, build
+from ires.features import featurize
+from ires.model import IresModel
 from ires.scoring import score
 from ires.seed import SEED, set_global_seed
+
+DELTA_WEIGHT = 0.6
+ACTIVES_WEIGHT = 0.4
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("train", help="path to WinOmicsHack_YP_IRES_train.tsv")
-    ap.add_argument("--model", default="gbm", choices=MODELS)
-    ap.add_argument("--out", default=None,
-                    help="write a frozen model here (default: score only)")
+    ap.add_argument("train")
+    ap.add_argument("--out", default="models/final.pkl")
     ap.add_argument("--splits", type=int, default=5)
     args = ap.parse_args()
 
     set_global_seed()
     df = load_train(args.train)
     y = {c: df[f"log2_{c}"].astype(float).to_numpy() for c in CELLS}
-    X = frame_for_model(df, args.model)
-    factory = build(args.model)
+    X = featurize(df["sequence"])
 
     t0 = time.time()
-    oof = oof_predictions(X, y, df["cluster"].to_numpy(), factory, args.splits)
+    oof = oof_predictions(X, y, df["cluster"].to_numpy(),
+                          lambda: IresModel(DELTA_WEIGHT, ACTIVES_WEIGHT), args.splits)
     centers, lam = fit_calibration(oof, y)
-    print(f"model={args.model}  seed={SEED}  folds={args.splits}")
     print(f"calibration: lambda={lam}, centers=" +
           ", ".join(f"{c}={centers[c]:.3f}" for c in CELLS))
+    from ires.calibrate import apply_calibration
     print("grouped CV, raw        ", score(y, oof))
-    print("grouped CV, calibrated ", score(y, apply_calibration(oof, centers, lam)))
-    print(f"[{time.time() - t0:.0f}s]")
+    cal = apply_calibration(oof, centers, lam)
+    print("grouped CV, calibrated ", score(y, cal))
+    folds = per_fold_scores(y, df["cluster"].to_numpy(), cal, n_splits=args.splits)
+    print(f"per-fold total          {folds.mean():.2f} +- {folds.std(ddof=1):.2f}  "
+          f"{np.array2string(folds, precision=2)}")
+    print("   a difference under about 1 point is inside this spread")
 
-    if args.out:
-        model = factory().fit(X, y)
-        out = Path(args.out)
-        out.parent.mkdir(parents=True, exist_ok=True)
-        with out.open("wb") as fh:
-            pickle.dump({"model": model, "centers": centers, "lambda": lam,
-                         "seed": SEED, "model_name": args.model,
-                         "feature_names": list(X.columns)}, fh)
-        print(f"wrote {out} ({time.time() - t0:.0f}s total)")
+    model = IresModel(DELTA_WEIGHT, ACTIVES_WEIGHT).fit(X, y)
+    out = Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with out.open("wb") as fh:
+        pickle.dump({"model": model, "centers": centers, "lambda": lam,
+                     "seed": SEED, "feature_names": list(X.columns)}, fh)
+    print(f"wrote {out} ({time.time()-t0:.0f}s total)")
     return 0
 
 

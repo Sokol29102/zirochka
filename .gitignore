@@ -1,35 +1,4 @@
-# Organizer data is NOT redistributed. Their README states the task description,
-# MPRA training data, benchmark template and scoring leaflet belong to
-# Yuria-Pharm (YP Biotech). Keep your copy in data/ and pass the paths in.
-#
-# `data/*` rather than `data/`: git does not descend into an ignored directory,
-# so with `data/` the negation below could never take effect.
-data/*
-!data/README.md
-*.tsv
-*.docx
-*.pdf
-
-# submission_[Team].csv is deliverable 1, so it is NOT ignored -- it must be in
-# the repository when we hand it over. Only the benchmark template it is built
-# from is organizer data, and that is covered by data/* above.
-
-# Model weights: reproducible from scripts/train.py, and too large to version.
-# Anchored with a leading slash, so the package directory ires/models/ -- which
-# is CODE, not weights -- is NOT ignored. Do not drop the slash.
-/models/
-*.pkl
-*.pt
-*.npy
-
-# Caches and build artefacts
 __pycache__/
-*.py[cod]
-*.egg-info/
-build/
-dist/
-.ipynb_checkpoints/
-.venv/
-env/
-.pytest_cache/
-.DS_Store
+*.pyc
+models/
+results/*.npz
