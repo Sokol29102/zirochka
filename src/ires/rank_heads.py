@@ -30,7 +30,7 @@ from lightgbm import LGBMRegressor
 
 from .data import CELLS
 from .model import PAIRS, IresModel, _delta_weights, _sample_weights, rank_gauss
-from .objectives import pairwise_rank_objective
+from .objectives import composite_objective, pairwise_rank_objective
 from .seed import SEED
 
 
@@ -52,6 +52,15 @@ class RankIresModel(IresModel):
     rank_deltas: str | None = None
     rank_cells: str | None = None
     sigma: float = 1.0
+    #: With `rank_cells="composite"`, the weight of the squared-error term on
+    #: the actives relative to the pairwise terms.
+    composite_level: float = 1.0
+    #: Fit the cell heads on the raw log2 target even when `rank_targets` is
+    #: set. The composite objective's squared-error term is the only thing
+    #: aiming at S3, and S3 is an RMSE in log2 units: on a rank-gaussian target
+    #: that term fits the wrong quantity. The pairwise terms do not care, since
+    #: the rank transform is monotone.
+    rank_cells_raw: bool = False
 
     def __post_init__(self) -> None:
         super().__post_init__()
@@ -59,8 +68,14 @@ class RankIresModel(IresModel):
 
     # -- fitting -----------------------------------------------------------
     def _fit_rank(self, X: pd.DataFrame, target: np.ndarray, weighting: str,
-                  params: dict, sample_weight: np.ndarray | None) -> LGBMRegressor:
-        obj = pairwise_rank_objective(target, weighting, self.sigma, sample_weight)
+                  params: dict, sample_weight: np.ndarray | None,
+                  labels: np.ndarray | None = None) -> LGBMRegressor:
+        if weighting == "composite":
+            obj = composite_objective(target, labels, w_level=self.composite_level,
+                                      sigma=self.sigma, sample_weight=sample_weight)
+        else:
+            obj = pairwise_rank_objective(target, weighting, self.sigma,
+                                          sample_weight, labels)
         p = {**params, "objective": obj}
         # `sample_weight` is already inside the pair weights; passing it again
         # would square it.
@@ -72,9 +87,11 @@ class RankIresModel(IresModel):
             for cell in CELLS:
                 t = np.asarray(y[cell], float)
                 m = np.isfinite(t)
-                target = rank_gauss(t[m]) if self.rank_targets else t[m]
+                ranked = self.rank_targets and not self.rank_cells_raw
+                target = rank_gauss(t[m]) if ranked else t[m]
                 mdl = self._fit_rank(X[m], target, self.rank_cells,
-                                     self.params_, _sample_weights(t[m]))
+                                     self.params_, _sample_weights(t[m]),
+                                     labels=t[m] > 0)
                 self.cell_models_[cell] = mdl
                 self.rank_affine_[cell] = affine_to(mdl.predict(X[m]), target)
         if self.rank_deltas and self.delta_weight > 0:
