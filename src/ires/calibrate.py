@@ -17,6 +17,26 @@ The fix has to respect the other three blocks:
 
 So: shift each cell type onto kappa_c, shrink all of them by one shared lambda.
 Measured gain +0.62 on S3 with S1, S2 and S4 bit-identical.
+
+Because all three are bit-identical, lambda is a knob on S3 and on nothing else,
+and `fit_calibration`'s search on `score().total` is a search on S3 alone -- it
+is not trading blocks off against one another. `kappa_c` is likewise not a free
+parameter: the leaflet defines K as the mean log2 activity of the *training*
+actives and that reproduces exactly (0.8518/1.0658/0.6422), so the offset is
+already the RMSE-optimal constant. Anchoring on a fold's own actives mean
+instead loses 0.11-0.29.
+
+The one remaining degree of freedom that keeps S4 bit-identical is to split
+lambda in two -- one coefficient on the level shared by the three cell types,
+another on the cell-varying remainder, since the level cancels out of every
+pairwise delta. It was enumerated and it does not pay: the level does want the
+larger coefficient (0.3 against 0.25 on 13 of 15 folds) and S3 rises +0.25 under
+the leaflet constants, but S1 gives back the same amount, and the oracle fit of
+the pair is worth +0.18/-0.05/+0.04 over the three partitions. Per-cell level
+coefficients leak the level into the deltas and cost 1.64 on S4, the per-cell
+scale trap in another guise. See notes/s3-calibration.md and
+experiments/s3_calibration.py; S3 is bounded by the correlation among actives,
+not by anything calibration can rearrange.
 """
 from __future__ import annotations
 

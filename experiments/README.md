@@ -12,3 +12,9 @@ roughly one point says nothing. Pass the training TSV as the first argument.
   lambda grid under both the local and the official R_hi convention.
 - `sweep_capacity.py` -- min_child_samples at fixed num_leaves=255, plus an
   ablation that drops the two hairpin proxy features.
+- `s3_calibration.py` -- every calibration knob that leaves S4 bit-identical:
+  the shared lambda on a fine grid, the split of that lambda into a coefficient
+  on the cell-invariant level and one on the cell-varying remainder, per-cell
+  level coefficients, and `kappa_c` against the fold's own actives mean. Also
+  prints S3 as a function of the correlation among actives, which is what
+  actually bounds the block. Results in `notes/s3-calibration.md`.

@@ -6,10 +6,14 @@ S3 double-capped log2 RMSE on true actives (15), S4 cell-type discrimination (21
 One deliberate difference from the leaflet, for LOCAL use only: `r_hi`.
 The leaflet's R_hi was computed on the benchmark actives and is tighter than
 anything we can reproduce from the training split (leaflet 0.4911/0.6976/0.3858
-vs 0.6614/0.7677/0.4345 from training actives). Scoring a local fold with the
-leaflet constants therefore reports a flat 0 on S3 and tells us nothing. Pass
-`r_hi="fold"` to recompute it on the fold being scored; pass `r_hi="leaflet"`
-only when you want the pessimistic official-constant number.
+vs 0.6614/0.7677/0.4345 from training actives), because the leaflet's was
+computed on the benchmark actives while K is the training actives' mean. Scoring
+a local fold with the leaflet constants therefore understates S3 badly: at the
+current model it puts mtubes and tcell at a flat zero and returns 0.24-0.32, all
+of it hepa, against 1.48-1.63 in fold mode. Tuning on the leaflet-mode total
+tunes hepa alone. Pass `r_hi="fold"` to recompute it on the fold being scored;
+pass `r_hi="leaflet"` only when you want the pessimistic official-constant
+number, and do not read a local zero as S3 being out of reach.
 """
 from __future__ import annotations
 
