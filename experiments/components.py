@@ -28,16 +28,27 @@ from ires.data import CELLS
 from ires.model import IresModel
 from ires.scoring import LEAFLET_KAPPA, score
 
-COMPONENTS = ("direct", "recon", "actz")
+COMPONENTS = ("direct", "recon", "actz", "hepaz")
+# The hepa detection classifier moves hepa's number alone, so its component
+# is zero for the other two cell types. A checkout whose model has no such
+# head simply yields zeros everywhere, and the blend's w_h then does nothing.
+HEPA_ATTR = "hepa_classifier_weight"
 
 
-def _set_weights(m: IresModel, dw: float, aw: float) -> None:
+def _has_hepa_clf(m: IresModel) -> bool:
+    return getattr(m, HEPA_ATTR, None) is not None and getattr(m, "hepa_clf_", None) is not None
+
+
+def _set_weights(m: IresModel, dw: float, aw: float, hw: float = 0.0) -> None:
     m.delta_weight, m.actives_weight = dw, aw
+    if hasattr(m, HEPA_ATTR):
+        setattr(m, HEPA_ATTR, hw)
 
 
 def components(m: IresModel, X: pd.DataFrame) -> dict[str, dict[str, np.ndarray]]:
     """direct / reconciled / actives-z for a fitted model, on rows `X`."""
     dw0, aw0 = m.delta_weight, m.actives_weight
+    hw0 = getattr(m, HEPA_ATTR, 0.0)
     try:
         _set_weights(m, 0.0, 0.0)
         direct = {c: np.asarray(v, float) for c, v in m.predict(X).items()}
@@ -46,36 +57,46 @@ def components(m: IresModel, X: pd.DataFrame) -> dict[str, dict[str, np.ndarray]
         _set_weights(m, 0.0, 1.0)
         withz = m.predict(X)
         actz = {c: np.asarray(withz[c], float) - direct[c] for c in CELLS}
+        hepaz = {c: np.zeros(len(X)) for c in CELLS}
+        if _has_hepa_clf(m):
+            _set_weights(m, 0.0, 0.0, 1.0)
+            withh = m.predict(X)
+            hepaz["hepa"] = np.asarray(withh["hepa"], float) - direct["hepa"]
     finally:
-        _set_weights(m, dw0, aw0)
-    return {"direct": direct, "recon": recon, "actz": actz}
+        _set_weights(m, dw0, aw0, hw0)
+    return {"direct": direct, "recon": recon, "actz": actz, "hepaz": hepaz}
 
 
-def blend(comp: dict[str, dict[str, np.ndarray]], w_d, w_a) -> dict[str, np.ndarray]:
+def blend(comp: dict[str, dict[str, np.ndarray]], w_d, w_a, w_h=0.0) -> dict[str, np.ndarray]:
     """Weights may be scalars (global) or dicts keyed by cell type."""
     out = {}
     for c in CELLS:
         wd = float(w_d[c] if isinstance(w_d, dict) else w_d)
         wa = float(w_a[c] if isinstance(w_a, dict) else w_a)
+        wh = float(w_h[c] if isinstance(w_h, dict) else w_h)
         out[c] = ((1.0 - wd) * comp["direct"][c] + wd * comp["recon"][c]
-                  + wa * comp["actz"][c])
+                  + wa * comp["actz"][c] + wh * comp["hepaz"][c])
     return out
 
 
-def check_linear(m: IresModel, X: pd.DataFrame, comp, w_d=0.6, w_a=0.4,
+def check_linear(m: IresModel, X: pd.DataFrame, comp, w_d=0.6, w_a=0.4, w_h=0.3,
                  tol: float = 1e-8) -> float:
     """The decomposition must reproduce the model's own blended prediction."""
-    _set_weights(m, w_d, w_a)
+    w_h = w_h if _has_hepa_clf(m) else 0.0
+    _set_weights(m, w_d, w_a, w_h)
     ref = m.predict(X)
-    got = blend(comp, w_d, w_a)
+    got = blend(comp, w_d, w_a, w_h)
     return max(float(np.max(np.abs(np.asarray(ref[c], float) - got[c]))) for c in CELLS)
 
 
 def fit_model(X: pd.DataFrame, y: dict[str, np.ndarray], **kw) -> IresModel:
     """Fit with both auxiliary families switched on, so all heads exist."""
-    return IresModel(1.0, 1.0, rank_targets=kw.pop("rank_targets", True),
-                     delta_objective=kw.pop("delta_objective", "huber"),
-                     **kw).fit(X, y)
+    fields = {"delta_weight": 1.0, "actives_weight": 1.0,
+              "rank_targets": kw.pop("rank_targets", True),
+              "delta_objective": kw.pop("delta_objective", "huber"), **kw}
+    if HEPA_ATTR in IresModel.__dataclass_fields__:
+        fields.setdefault(HEPA_ATTR, 1.0)
+    return IresModel(**fields).fit(X, y)
 
 
 def component_oof(X: pd.DataFrame, y: dict[str, np.ndarray], groups,
@@ -134,7 +155,7 @@ def calibrate(pred: dict[str, np.ndarray], centers: dict[str, float],
 LAMBDA_GRID = (1.0, 0.8, 0.6, 0.5, 0.4, 0.35, 0.3, 0.25, 0.2, 0.15, 0.1, 0.05)
 
 
-def evaluate(comp, y, w_d, w_a, lam, centers=None, r_hi="fold"):
-    raw = blend(comp, w_d, w_a)
+def evaluate(comp, y, w_d, w_a, lam, centers=None, r_hi="fold", w_h=0.0):
+    raw = blend(comp, w_d, w_a, w_h)
     cen = centers_of(raw, y) if centers is None else centers
     return score(y, calibrate(raw, cen, lam), r_hi=r_hi), cen

@@ -21,7 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 import components as C
-from blend_weights import best_for_weights
+from blend_weights import WH_GRID, best_for_weights
 from ires.data import CELLS
 
 WD = np.round(np.arange(-0.4, 1.81, 0.1), 3)
@@ -39,18 +39,33 @@ def main() -> int:
     for path in sys.argv[1:]:
         comp, y = load(path)
         print(f"== {Path(path).name}")
+        has_hepa = bool(np.any(comp["hepaz"]["hepa"]))
         hand, lam_h, _, _, _ = best_for_weights(comp, y, 0.6, 0.4)
-        print(f"   hand 0.6/0.4 at best lambda {lam_h}: {hand:.2f}")
+        print(f"   hand 0.6/0.4 at best lambda {lam_h}: {hand:.2f}"
+              f"   (hepa classifier component present: {has_hepa})")
+        # w_h is profiled on its own axis: it only touches hepa, so it does not
+        # interact with w_d/w_a the way those two interact with each other.
+        wh_best = 0.0
+        if has_hepa:
+            prof = []
+            for wh in WH_GRID:
+                t, _, _, _, _ = best_for_weights(comp, y, 0.6, 0.4, float(wh))
+                prof.append((float(wh), t))
+            wh_best = max(prof, key=lambda kv: kv[1])[0]
+            print("   w_h profile at hand 0.6/0.4: "
+                  + ", ".join(f"{w:.2f}:{t:.2f}" for w, t in prof))
         grid = np.full((len(WD), len(WA)), np.nan)
         best = (-np.inf, None, None, None)
         for i, wd in enumerate(WD):
             for j, wa in enumerate(WA):
-                tot, lam, _, _, _ = best_for_weights(comp, y, float(wd), float(wa))
+                tot, lam, _, _, _ = best_for_weights(comp, y, float(wd), float(wa),
+                                                     wh_best)
                 grid[i, j] = tot
                 if tot > best[0]:
                     best = (tot, float(wd), float(wa), lam)
         print(f"   best over wide grid: {best[0]:.2f} at w_d={best[1]:.1f} "
-              f"w_a={best[2]:.1f} lam={best[3]}  (+{best[0]-hand:.2f} vs hand)")
+              f"w_a={best[2]:.1f} w_h={wh_best:.2f} lam={best[3]}  "
+              f"(+{best[0]-hand:.2f} vs hand)")
         inside = grid[(WD >= 0) & (WD <= 1)][:, (WA >= 0) & (WA <= 1)].max()
         print(f"   best inside the [0,1]x[0,1] box: {inside:.2f}"
               f"  -> widening buys {best[0]-inside:+.2f}")

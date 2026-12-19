@@ -86,3 +86,52 @@ and the reported score is then read off those same rows. Moving both strictly
 inside the fold changes the total by nothing measurable (37.35 here against the
 37.3 on record), so that leak was harmless -- the centers are three means over
 several hundred actives and barely move between folds.
+
+## Re-run on the current head: min_child_samples 2 plus the hepa classifier
+
+`4a4696d` and `bb94b27` changed the component set -- `min_child_samples` 5 -> 2,
+and hepa gained a detection classifier whose standardised logit enters hepa's
+number alone. The harness takes the new head as a fourth component (toggled the
+same way, through the model's own `predict`) and the decomposition is still exact
+at 1.8e-15. Same protocol, same three partitions:
+
+| configuration | per partition | mean | vs hand |
+|---|---|---|---|
+| hand 0.6/0.4, lambda 0.25 | 37.78 37.53 36.75 | 37.35 | -- |
+| hand weights, lambda fitted in fold | 37.46 37.53 36.56 | 37.18 | -0.17 |
+| learned global (w_d, w_a, lambda) | 37.92 37.67 37.08 | 37.55 | **+0.20** |
+| learned global plus w_h | 38.05 37.72 36.87 | 37.55 | +0.20 |
+| learned per-cell | 37.82 37.96 37.00 | 37.59 | +0.24 |
+| fitted *and* scored on the pooled OOF (leaky) | 37.82 37.85 37.30 | 37.66 | +0.30 |
+
+Leaflet R_hi: hand 36.17 +- 0.47, learned global 36.43, per-cell 36.41.
+
+The conclusion moves. On the old component set the honest gain was +0.01 and had
+no consistent sign; here it is +0.20 and positive on all three partitions, out of
+an oracle ceiling of +0.30. It is still well inside the +-1.2 between-fold
+spread, so it is not a point to claim -- but it is no longer noise about zero.
+
+What the fitter actually wants is the useful part. Across all fifteen folds of
+the three partitions the picks barely move:
+
+    w_d  0.3 - 0.4   (hand: 0.6)
+    w_a  0.1 - 0.3   (hand: 0.4)
+    w_h  0.2 - 0.5   (hand: 0, the head is not wired into train.py yet)
+    lam  0.25 - 0.3  (hand: 0.25)
+
+Both hand weights are too high, consistently, on every fold. Fixing the modal
+values as constants -- `delta 0.35, actives 0.2, lambda 0.25` -- and scoring them
+on the pooled OOF gives 37.71 / 37.75 / 37.22, mean 37.56 against the hand row's
+37.22, i.e. +0.34 and positive on all three. (Those constants were read off these
+same runs, so that last number is a cross-check on the direction, not an
+independent measurement; the honest number is the nested +0.20.) The
+recommendation is therefore to move the constants, not to ship a fitter.
+
+One warning for the hepa branch. The classifier logit is worth +0.30 / +0.28 /
++0.21 over the three partitions **at the old hand weights**, with a flat optimum
+from w_h 0.3 to 0.5. On top of the corrected w_d and w_a it is worth nothing:
+`0.35/0.2/0.4 at lambda 0.30` and `0.35/0.2/0.0 at lambda 0.30` both score 37.56.
+The two are substitutes -- both are doing the same job of pulling hepa's number
+away from what the shared heads want -- so their gains must not be added up.
+
+Widening the box still buys exactly +0.00 on all three partitions.

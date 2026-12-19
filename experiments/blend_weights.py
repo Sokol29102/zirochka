@@ -35,6 +35,9 @@ from ires.seed import set_global_seed
 PARTS = [None, 101, 202]
 WD_GRID = tuple(np.round(np.arange(0.0, 1.0001, 0.1), 3))
 WA_GRID = tuple(np.round(np.arange(0.0, 1.0001, 0.1), 3))
+# The hepa detection classifier's logit, added to hepa alone. Zero is in the
+# grid, so a run on a checkout without that head costs one wasted column.
+WH_GRID = (0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.75, 1.0)
 LAM_GRID = C.LAMBDA_GRID
 
 
@@ -63,9 +66,9 @@ def _s3_for_lambdas(raw, y, centers, lams, r_hi):
     return tot
 
 
-def best_for_weights(comp, y, w_d, w_a, r_hi="fold"):
+def best_for_weights(comp, y, w_d, w_a, w_h=0.0, r_hi="fold"):
     """Total score at the best lambda, plus that lambda and the centers."""
-    raw = C.blend(comp, w_d, w_a)
+    raw = C.blend(comp, w_d, w_a, w_h)
     cen = C.centers_of(raw, y)
     base = score(y, C.calibrate(raw, cen, 1.0), r_hi=r_hi)
     rest = base.s1 + base.s2 + base.s4
@@ -74,20 +77,23 @@ def best_for_weights(comp, y, w_d, w_a, r_hi="fold"):
     return rest + s3[i], float(LAM_GRID[i]), cen, rest, float(s3[i])
 
 
-def fit_global(comp, y, r_hi="fold"):
-    best = (-np.inf, None, None, None)
+def fit_global(comp, y, r_hi="fold", wh_grid=WH_GRID):
+    best = (-np.inf, None, None, None, None)
     for wd in WD_GRID:
         for wa in WA_GRID:
-            tot, lam, cen, _, _ = best_for_weights(comp, y, float(wd), float(wa), r_hi)
-            if tot > best[0]:
-                best = (tot, float(wd), float(wa), lam)
-    return {"total": best[0], "w_d": best[1], "w_a": best[2], "lam": best[3]}
+            for wh in wh_grid:
+                tot, lam, cen, _, _ = best_for_weights(comp, y, float(wd), float(wa),
+                                                       float(wh), r_hi)
+                if tot > best[0]:
+                    best = (tot, float(wd), float(wa), lam, float(wh))
+    return {"total": best[0], "w_d": best[1], "w_a": best[2], "lam": best[3],
+            "w_h": best[4]}
 
 
 def fit_percell(comp, y, start, rounds: int = 3, r_hi="fold"):
     wd = {c: start["w_d"] for c in CELLS}
     wa = {c: start["w_a"] for c in CELLS}
-    best_tot, best_lam = start["total"], start["lam"]
+    wh, best_tot, best_lam = start.get("w_h", 0.0), start["total"], start["lam"]
     for _ in range(rounds):
         moved = False
         for c in CELLS:
@@ -95,13 +101,19 @@ def fit_percell(comp, y, start, rounds: int = 3, r_hi="fold"):
                 for a in WA_GRID:
                     cand_d, cand_a = dict(wd), dict(wa)
                     cand_d[c], cand_a[c] = float(d), float(a)
-                    tot, lam, _, _, _ = best_for_weights(comp, y, cand_d, cand_a, r_hi)
+                    tot, lam, _, _, _ = best_for_weights(comp, y, cand_d, cand_a,
+                                                         wh, r_hi)
                     if tot > best_tot + 1e-9:
                         best_tot, best_lam, wd, wa = tot, lam, cand_d, cand_a
                         moved = True
+        for h in WH_GRID:
+            tot, lam, _, _, _ = best_for_weights(comp, y, wd, wa, float(h), r_hi)
+            if tot > best_tot + 1e-9:
+                best_tot, best_lam, wh = tot, lam, float(h)
+                moved = True
         if not moved:
             break
-    return {"total": best_tot, "w_d": wd, "w_a": wa, "lam": best_lam}
+    return {"total": best_tot, "w_d": wd, "w_a": wa, "lam": best_lam, "w_h": wh}
 
 
 # ---------------------------------------------------------------- main run
@@ -113,7 +125,7 @@ def nested_run(X, y, g, seed, splits, log, **kw):
     log(f"  components ready [{time.time()-t0:.0f}s], linearity {lin:.2e}")
     n = len(X)
     preds = {k: {c: np.full(n, np.nan) for c in CELLS}
-             for k in ("hand", "handlam", "glob", "cell")}
+             for k in ("hand", "handlam", "glob", "globhepa", "cell")}
     picks = []
     for f, (tr, te) in enumerate(folds):
         ic, iy = inner[f]["comp"], inner[f]["y"]
@@ -122,34 +134,42 @@ def nested_run(X, y, g, seed, splits, log, **kw):
         # 1. hand weights, hand lambda -- only the centers come from the inner OOF
         raw_i = C.blend(ic, 0.6, 0.4)
         cen_h = C.centers_of(raw_i, iy)
-        _, lam_h, _, _, _ = best_for_weights(ic, iy, 0.6, 0.4)
-        gl = fit_global(ic, iy)
-        pc = fit_percell(ic, iy, gl)
-        cen_g = C.centers_of(C.blend(ic, gl["w_d"], gl["w_a"]), iy)
-        cen_p = C.centers_of(C.blend(ic, pc["w_d"], pc["w_a"]), iy)
+        hand_inner, lam_h, _, _, _ = best_for_weights(ic, iy, 0.6, 0.4)
+        # the hepa classifier on its own, hand weights otherwise
+        gh = fit_global(ic, iy, wh_grid=WH_GRID)
+        gl = fit_global(ic, iy, wh_grid=(0.0,))
+        pc = fit_percell(ic, iy, gh)
+        cen_g = C.centers_of(C.blend(ic, gl["w_d"], gl["w_a"], 0.0), iy)
+        cen_gh = C.centers_of(C.blend(ic, gh["w_d"], gh["w_a"], gh["w_h"]), iy)
+        cen_p = C.centers_of(C.blend(ic, pc["w_d"], pc["w_a"], pc["w_h"]), iy)
 
-        for key, wd, wa, lam, cen in (
-                ("hand", 0.6, 0.4, 0.25, cen_h),
-                ("handlam", 0.6, 0.4, lam_h, cen_h),
-                ("glob", gl["w_d"], gl["w_a"], gl["lam"], cen_g),
-                ("cell", pc["w_d"], pc["w_a"], pc["lam"], cen_p)):
-            cal = C.calibrate(C.blend(ocomp, wd, wa), cen, lam)
+        for key, wd, wa, wh, lam, cen in (
+                ("hand", 0.6, 0.4, 0.0, 0.25, cen_h),
+                ("handlam", 0.6, 0.4, 0.0, lam_h, cen_h),
+                ("glob", gl["w_d"], gl["w_a"], 0.0, gl["lam"], cen_g),
+                ("globhepa", gh["w_d"], gh["w_a"], gh["w_h"], gh["lam"], cen_gh),
+                ("cell", pc["w_d"], pc["w_a"], pc["w_h"], pc["lam"], cen_p)):
+            cal = C.calibrate(C.blend(ocomp, wd, wa, wh), cen, lam)
             for c in CELLS:
                 preds[key][c][te] = cal[c]
         picks.append({"fold": f, "lam_hand": lam_h,
                       "glob": {k: gl[k] for k in ("w_d", "w_a", "lam")},
-                      "cell": {"w_d": pc["w_d"], "w_a": pc["w_a"], "lam": pc["lam"]},
-                      "inner_gain_global": gl["total"] - best_for_weights(ic, iy, 0.6, 0.4)[0],
-                      "inner_gain_percell": pc["total"] - gl["total"]})
+                      "globhepa": {k: gh[k] for k in ("w_d", "w_a", "w_h", "lam")},
+                      "cell": {"w_d": pc["w_d"], "w_a": pc["w_a"],
+                               "w_h": pc["w_h"], "lam": pc["lam"]},
+                      "inner_gain_global": gl["total"] - hand_inner,
+                      "inner_gain_hepa": gh["total"] - gl["total"],
+                      "inner_gain_percell": pc["total"] - gh["total"]})
         log(f"  fold {f}: lam_hand={lam_h}  global wd={gl['w_d']:.1f} wa={gl['w_a']:.1f} "
-            f"lam={gl['lam']}  inner +{picks[-1]['inner_gain_global']:+.2f}/"
+            f"lam={gl['lam']}  +hepa wh={gh['w_h']:.2f}  inner "
+            f"{picks[-1]['inner_gain_global']:+.2f}/{picks[-1]['inner_gain_hepa']:+.2f}/"
             f"{picks[-1]['inner_gain_percell']:+.2f}")
 
     # leaky reference: weights fitted on the pooled outer OOF and scored there
     pooled = fit_global(outer, y)
-    cen_o = C.centers_of(C.blend(outer, pooled["w_d"], pooled["w_a"]), y)
-    preds["pooled"] = C.calibrate(C.blend(outer, pooled["w_d"], pooled["w_a"]),
-                                  cen_o, pooled["lam"])
+    raw_o = C.blend(outer, pooled["w_d"], pooled["w_a"], pooled["w_h"])
+    cen_o = C.centers_of(raw_o, y)
+    preds["pooled"] = C.calibrate(raw_o, cen_o, pooled["lam"])
     return outer, folds, preds, picks, pooled
 
 
@@ -211,7 +231,7 @@ def main() -> int:
                             **{f"pred_{k}_{c}": preds[k][c] for k in preds for c in CELLS},
                             **{f"y_{c}": y[c] for c in CELLS})
         log(f"    components -> {npz}")
-        for key in ("hand", "handlam", "glob", "cell", "pooled"):
+        for key in ("hand", "handlam", "glob", "globhepa", "cell", "pooled"):
             sf = score(y, preds[key], r_hi="fold")
             sl = score(y, preds[key], r_hi="leaflet")
             rows.setdefault(key, []).append(
@@ -225,14 +245,14 @@ def main() -> int:
     log("")
     log("paired per-partition totals (fold-recomputed R_hi, internal tuning scale)")
     base = np.array([r["fold_total"] for r in rows["hand"]])
-    for key in ("hand", "handlam", "glob", "cell", "pooled"):
+    for key in ("hand", "handlam", "glob", "globhepa", "cell", "pooled"):
         v = np.array([r["fold_total"] for r in rows[key]])
         d = v - base
         log(f"  {key:9s} {np.array2string(v, precision=2)} mean {v.mean():6.2f}"
             f"  vs hand {np.array2string(d, precision=2)} mean {d.mean():+.2f}")
     log("")
     log("headline (leaflet R_hi)")
-    for key in ("hand", "handlam", "glob", "cell", "pooled"):
+    for key in ("hand", "handlam", "glob", "globhepa", "cell", "pooled"):
         v = np.array([r["leaflet_total"] for r in rows[key]])
         sd = v.std(ddof=1) if len(v) > 1 else float("nan")
         log(f"  {key:9s} {np.array2string(v, precision=2)} mean {v.mean():6.2f} +- {sd:.2f}")
