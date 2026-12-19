@@ -7,16 +7,17 @@ has 270, the scoring leaflet states the benchmark is 430.
 """
 from __future__ import annotations
 
-import argparse, pickle, sys, time
+import argparse
+import pickle
+import time
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import pandas as pd
-from src.calibrate import apply_calibration, to_ratio
-from src.data import CELLS, SUBMISSION_COLS
-from src.features import featurize
-from src.seed import set_global_seed
+from ires.calibrate import apply_calibration, to_ratio
+from ires.data import CELLS, SUBMISSION_COLS
+from ires.features import featurize
+from ires.seed import set_global_seed
 
 
 def main() -> int:

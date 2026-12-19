@@ -1,9 +1,9 @@
 """Train one model, score it with grouped CV, and optionally freeze it.
 
-    python train.py <train.tsv>                       # gbm, the submission model
-    python train.py <train.tsv> --model cnn           # CNN baseline
-    python train.py <train.tsv> --model ridge         # NT embeddings + ridge
-    python train.py <train.tsv> --out models/final.pkl
+    python scripts/train.py <train.tsv>                       # gbm, the submission model
+    python scripts/train.py <train.tsv> --model cnn           # CNN baseline
+    python scripts/train.py <train.tsv> --model ridge         # NT embeddings + ridge
+    python scripts/train.py <train.tsv> --out models/final.pkl
 
 Scoring always uses fold-recomputed `R_hi`. The leaflet's `R_hi` cannot be
 reproduced from the training split (see README), so scoring a local fold with
@@ -13,21 +13,19 @@ from __future__ import annotations
 
 import argparse
 import pickle
-import sys
 import time
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import pandas as pd
 
-from src.calibrate import apply_calibration, fit_calibration
-from src.cv import oof_predictions
-from src.data import CELLS, load_train
-from src.features import featurize
-from src.models import build, needs_sequences, MODELS
-from src.scoring import score
-from src.seed import SEED, set_global_seed
+from ires.calibrate import apply_calibration, fit_calibration
+from ires.cv import oof_predictions
+from ires.data import CELLS, load_train
+from ires.features import featurize
+from ires.models import MODELS, build, needs_sequences
+from ires.scoring import score
+from ires.seed import SEED, set_global_seed
 
 
 def build_frame(df: pd.DataFrame, model: str) -> pd.DataFrame:

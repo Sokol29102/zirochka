@@ -2,7 +2,7 @@
 
 This is a **measured negative result**, kept because knowing it does not work is
 worth as much as the model that does. On grouped 5-fold CV by `cluster`, scored
-with `src/scoring.py` and fold-recomputed `R_hi`:
+with `ires/scoring.py` and fold-recomputed `R_hi`:
 
     CNN (this file)                  23.61 / 75
     NT-500M frozen embeddings        21.66 / 75   (see ridge.py)

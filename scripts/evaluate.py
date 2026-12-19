@@ -3,18 +3,19 @@
 """
 from __future__ import annotations
 
-import argparse, json, sys, time
+import argparse
+import json
+import time
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import numpy as np
-from src.data import CELLS, load_train
-from src.features import featurize
-from src.models.gbm import IresModel
-from src.cv import cv_score
-from src.scoring import LEAFLET_KAPPA, score
-from src.seed import set_global_seed
+from ires.data import CELLS, load_train
+from ires.features import featurize
+from ires.models.gbm import IresModel
+from ires.cv import cv_score
+from ires.scoring import LEAFLET_KAPPA, score
+from ires.seed import set_global_seed
 
 
 def main() -> int:

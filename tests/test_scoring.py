@@ -13,11 +13,11 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from src.data import CELLS, FORBIDDEN_FEATURES
-from src.features import featurize
-from src.models import MODELS, build, needs_sequences
-from src.models.base import check_predictions
-from src.scoring import LEAFLET_KAPPA, R_LO, constant_baseline, score
+from ires.data import CELLS, FORBIDDEN_FEATURES
+from ires.features import featurize
+from ires.models import MODELS, build, needs_sequences
+from ires.models.base import check_predictions
+from ires.scoring import LEAFLET_KAPPA, R_LO, constant_baseline, score
 
 
 def _synthetic(n: int = 400, seed: int = 0):

@@ -1,6 +1,6 @@
 """The interface every model in this package satisfies.
 
-Deliberately minimal, because `src/cv.py` only ever needs `fit` and `predict`:
+Deliberately minimal, because `ires/cv.py` only ever needs `fit` and `predict`:
 `oof_predictions` calls `model_factory()` once per fold, fits on the training
 rows of that fold and predicts the held-out rows. Anything a model needs beyond
 the feature frame (one-hot encoding, tokenisation, a GPU) it does for itself

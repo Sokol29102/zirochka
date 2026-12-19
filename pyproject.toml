@@ -1,0 +1,53 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ires"
+version = "1.0.0"
+description = "IRES activity prediction in three cell types, relative to a PV IRES reference"
+requires-python = ">=3.10"
+
+# Core only. The submission path -- scripts/train.py --model gbm and
+# scripts/predict.py -- imports nothing beyond these, so a frozen run cannot
+# fail for want of a GPU, a compiler or a network.
+dependencies = [
+    "numpy==2.1.3",
+    "scipy==1.14.1",
+    "pandas==2.2.3",
+    "scikit-learn==1.5.2",
+    "lightgbm==4.5.0",
+]
+
+[project.optional-dependencies]
+# The two sequence baselines. Measured negative results (24.60 and 21.66 of 75),
+# kept so the finding stays reproducible. CPU torch on purpose.
+nn = [
+    "torch==2.9.1",
+    "transformers==4.46.3",
+]
+# The EDA notebook. ViennaRNA is optional even here: the structure section skips
+# itself when the import fails, which costs about 0.65 points.
+notebook = [
+    "jupyterlab==4.3.4",
+    "matplotlib==3.9.3",
+    "viennarna==2.7.0",
+]
+dev = ["pytest==8.3.4"]
+
+[project.scripts]
+ires-train = "ires.cli:train"
+ires-predict = "ires.cli:predict"
+ires-evaluate = "ires.cli:evaluate"
+ires-validate = "ires.cli:validate"
+
+[tool.setuptools.packages.find]
+include = ["ires*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = [
+    # a constant prediction makes Spearman undefined; scoring.py already
+    # returns 0.0 for that case, and the constant-baseline test exercises it
+    "ignore:An input array is constant:scipy.stats.ConstantInputWarning",
+]

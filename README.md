@@ -5,54 +5,65 @@ KSE Winter Omics Hackathon 2026, YP Biotech / Yuria-Pharm track.
 Predicts the activity of an RNA sequence as an IRES in three cell types
 (`mtubes`, `tcell`, `hepa`), relative to a PV IRES reference, from sequence alone.
 
+## Quick start
+
+```bash
+pip install -e .                      # core only; the submission path needs nothing else
+cp <organizers>/Data/WinOmicsHack_YP_IRES_train.tsv  data/
+cp <organizers>/Submission/submission_template.csv   data/
+
+make score      # grouped-CV score, writes nothing
+make all        # train -> models/final.pkl, predict, validate
+make test
+```
+
+`make` calls whatever `python` is first on PATH. If that is not the interpreter you
+installed into, override it: `make test PY=/path/to/python` (or `PY=python3`).
+
+Every script also takes explicit paths and runs from any directory:
+
+```bash
+python scripts/train.py   /any/path/train.tsv --out models/final.pkl
+python scripts/predict.py --model models/final.pkl --template <benchmark>.csv --out submission_zirochka.csv
+python scripts/validate_submission.py submission_zirochka.csv --template <benchmark>.csv
+```
+
+The seed is fixed in `ires/seed.py` (20261220) and set at the top of every entry point.
+
 ## Layout
 
 ```
-├── README.md
-├── environment.yml          # pinned; see "Environments" below
-├── requirements.txt
-├── train.py                 # one entry point:  train.py <train.tsv> --model cnn
-├── inference.py             # submission CSV without predictions -> filled CSV
-├── notebooks/
-│   └── 01_eda.ipynb         # recomputes in one run (Run All)
-├── src/
+├── pyproject.toml           # installable package, pinned deps, console scripts
+├── Makefile                 # make setup / score / train / submit / test
+├── ires/                    # the library — import ires.*, no sys.path games
+│   ├── data.py              # loading, CELLS, FORBIDDEN_FEATURES
+│   ├── features.py          # featurize(sequences) -> DataFrame
 │   ├── scoring.py           # the four leaflet blocks
 │   ├── cv.py                # GroupKFold on `cluster`
-│   ├── features.py          # featurize(sequences) -> DataFrame
-│   ├── data.py              # loading, CELLS, FORBIDDEN_FEATURES
 │   ├── calibrate.py         # post-hoc calibration for S3
-│   ├── evaluate.py          # score one configuration
-│   ├── validate_submission.py
+│   ├── cli.py               # console-script shims
 │   └── models/
 │       ├── base.py          # the interface every model satisfies
 │       ├── gbm.py           # LightGBM on tabular features  <- submission model
 │       ├── cnn.py           # CNN on one-hot sequence       <- negative result
 │       └── ridge.py         # ridge on NT embeddings        <- negative result
-└── tests/
-    └── test_scoring.py
+├── scripts/                 # thin CLIs over the library
+│   ├── train.py             # train.py <train.tsv> --model {gbm,cnn,ridge}
+│   ├── predict.py           # the deliverable inference script
+│   ├── evaluate.py
+│   └── validate_submission.py
+├── notebooks/01_eda.ipynb   # recomputes in one run (Run All)
+├── tests/
+└── data/README.md           # where to put the organizers' files
 ```
+
+Library and scripts are separated so that importing `ires` never runs argument
+parsing, and `pip install -e .` makes `import ires` work from the notebook, the
+tests and any working directory. There are no `sys.path.insert` calls anywhere.
 
 **The organizers' data is not in this repository.** Their README states the task
 description, MPRA training data, benchmark template and scoring leaflet belong to
-Yuria-Pharm (YP Biotech). Keep your copy outside the tree (or in `data/`, which is
-ignored) and pass the path in.
-
-## Run
-
-```bash
-conda env create -f environment.yml && conda activate ires
-# or, core only:  pip install -r requirements.txt
-
-python train.py <path>/WinOmicsHack_YP_IRES_train.tsv                      # score
-python train.py <path>/WinOmicsHack_YP_IRES_train.tsv --out models/final.pkl
-python inference.py --model models/final.pkl --template <benchmark>.csv --out submission_Team.csv
-python src/validate_submission.py submission_Team.csv --template <benchmark>.csv
-python -m pytest tests/ -q
-```
-
-For the notebook, set `IRES_TRAIN` to the training TSV or edit the path in cell 1.
-
-The seed is fixed in `src/seed.py` (20261220) and set at the top of every entry point.
+Yuria-Pharm (YP Biotech). `data/` is git-ignored apart from its README.
 
 ## Results
 
@@ -69,25 +80,26 @@ Grouped 5-fold `GroupKFold` on `cluster`, scored with our reimplementation of
 
 Out-of-fold validation on training data, not a benchmark result.
 
-`gbm` training takes 14 s and inference on 430 sequences 0.6 s; the `cnn` takes 261 s
-for all five folds on an RTX 5060 Ti. Nothing on the submission path needs a GPU, and
-nothing on it imports torch.
+Timings: `gbm` trains in 14 s and predicts 430 rows in 0.5 s; `cnn` takes 261 s for
+all five folds on an RTX 5060 Ti. Nothing on the submission path imports torch, so a
+frozen run cannot fail for want of a GPU. Re-time on whichever machine runs the
+frozen submission.
 
 ### What the model does
 
-1. **Features** (`src/features.py`) — 107 deterministic sequence features: length,
+1. **Features** (`ires/features.py`) — 107 deterministic sequence features: length,
    global and positional GC, base composition and homopolymer runs, polypyrimidine
    tracts (the PTBP1 handle in type I/II IRES), AUG placement and stop-codon density,
    a cheap sliding-window hairpin proxy, and 1-, 2-, 3-mer frequencies. No external
    binaries, so the frozen run cannot fail on a missing tool.
-2. **Model** (`src/models/gbm.py`) — one LightGBM regressor per cell type on log2
+2. **Model** (`ires/models/gbm.py`) — one LightGBM regressor per cell type on log2
    activity, three heads on the pairwise log2 *differences*, and an actives-only head
    per cell type added at weight 0.4. Block S4 is worth 21 points and three
    independent regressions model it only by accident; the delta heads are worth +0.72
    and lift the weak `mtubes`–`tcell` pair from rho 0.50 to 0.53. The actives-only
    heads are worth +1.6 total, because S2 is scored on true actives alone and a
    regressor fitted on a 12 %-active population barely ranks inside that minority.
-3. **Calibration** (`src/calibrate.py`) — see trap 2.
+3. **Calibration** (`ires/calibrate.py`) — see trap 2.
 
 ## Four traps in the data
 
@@ -95,7 +107,7 @@ nothing on it imports torch.
 activity: Spearman(cluster_id, per-cluster mean `log2_hepa`) = **−0.997**. Used as a
 feature it moves grouped CV from 33.16 to 44.65, i.e. **+11.49 points** that would
 vanish on the benchmark. It is the CV grouping key and nothing else;
-`src.data.FORBIDDEN_FEATURES` lists everything the model must not see.
+`ires.data.FORBIDDEN_FEATURES` lists everything the model must not see.
 
 **2. The leaflet's `R_hi` is not reproducible from the training split.** `kappa`
 reproduces exactly (0.8518 / 1.0658 / 0.6422), but training actives give `R_hi` =
@@ -168,7 +180,8 @@ to the metagenomic screening the task actually asks for.
   points, and concatenating the embeddings to the tabular features makes things *worse*
   (33.08 → 32.02). A rank-level blend buys at most +0.26, inside seed noise. 1686 rows
   over 1522 independent clusters is far too little, and the dominant predictor is not
-  in the sequence. Both are kept in `src/models/` so the result stays reproducible.
+  in the sequence. Both are kept in `ires/models/` so the result stays reproducible
+  instead of becoming folklore.
 - **Taxonomy is inferred, not sourced**, per the organizers, so it is not used — and it
   will not be present on the benchmark.
 - **The extension RNA-seq is one study per cell type**, so cell type and study are
@@ -178,15 +191,25 @@ to the metagenomic screening the task actually asks for.
   all up 2–3× — but that is a presentation argument, not a feature.
 - **A reporter benchmark does not establish efficacy in a therapeutic circular RNA.**
 
+## Tests
+
+`make test` — 15 tests, no organizers' data and no network, a few seconds.
+
+`tests/test_scoring.py` guards the scoring invariants: the constant baseline must
+score exactly 0, a perfect prediction exactly 75, a shared positive rescaling must
+leave S1/S2/S4 untouched, and `cluster` must stay in `FORBIDDEN_FEATURES`.
+
+`tests/test_inference_roundtrip.py` drives train → freeze → predict → validate on
+synthetic data, because that chain is what runs once, under time pressure, on an
+unseen benchmark. It also checks that the validator actually rejects a zero ratio.
+
 ## Environments
 
-`environment.yml` pins the laptop environment the headline numbers were measured in
-(python 3.12, CPU-only torch 2.9.1). The core block is all the submission path needs.
+`pyproject.toml` pins the laptop environment the headline numbers were measured in
+(python 3.12, CPU-only torch 2.9.1 in the `nn` extra). Install extras only if you
+want the sequence baselines (`.[nn]`) or the notebook (`.[notebook]`).
 
 Second verified environment (main PC, RTX 5060 Ti, sm_120): python 3.10.16,
 numpy 2.1.3, pandas 2.3.3, scikit-learn 1.7.2, scipy 1.15.2, lightgbm 4.7.0,
 torch 2.11.0+cu128, transformers 5.20.2. The `gbm` total there is 36.02 against the
 laptop's 35.85 — library-version noise, not a change in method.
-
-Re-time `train.py` and `inference.py` on whichever machine will run the frozen
-submission.
