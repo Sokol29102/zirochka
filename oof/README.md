@@ -1,0 +1,30 @@
+# Out-of-fold predictions
+
+One `.npz` per model, each holding `oof_mtubes`, `oof_tcell`, `oof_hepa` — log2
+activity for all 1686 training rows, each row predicted by the fold that held it
+out. About 40 KB a file.
+
+Write one:
+
+```bash
+python scripts/evaluate.py data/WinOmicsHack_YP_IRES_train.tsv --model mine --out oof/mine.npz
+```
+
+Read them all:
+
+```bash
+python scripts/blend.py data/WinOmicsHack_YP_IRES_train.tsv
+```
+
+These files are the team protocol. `GroupKFold` on `cluster` has no random state,
+so the folds are identical for everyone, on every machine: an OOF array from one
+person is directly comparable with, and blendable against, an OOF array from
+another. Three people working on different directions therefore need to share
+nothing but these files — no code, no ported ideas.
+
+`gbm.npz` is the current submission model, kept here as the reference every new
+model is measured against. Anything else is somebody's experiment; name it after
+the model it came from.
+
+They hold no sequences and no labels, only our own predictions, so none of the
+organizers' data is redistributed by committing them.
