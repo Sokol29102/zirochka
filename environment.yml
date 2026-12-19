@@ -1,0 +1,38 @@
+# Environment for the frozen submission run.
+#
+# The pins below are the laptop environment the 35.85/75 grouped-CV result was
+# measured in. Only the `core` dependencies are needed for the submission model
+# (`--model gbm`) and for `inference.py`; nothing in that path imports torch.
+#
+# The two sequence baselines (`--model cnn`, `--model ridge`) need the optional
+# extras at the bottom. They are measured negative results (23.61 and 21.66 of
+# 75), so they are not on the submission path and their versions are not pinned
+# as tightly -- see README. torch is CPU-only here on purpose: the CNN trains in
+# minutes on CPU and the frozen run must not depend on a GPU being present.
+#
+# Verified second environment (main PC, RTX 5060 Ti): python 3.10.16,
+# numpy 2.1.3, pandas 2.3.3, scikit-learn 1.7.2, scipy 1.15.2, lightgbm 4.7.0,
+# torch 2.11.0+cu128, transformers 5.20.2. Results agree with the laptop to
+# within seed noise.
+name: ires
+channels: [conda-forge]
+dependencies:
+  - python=3.12
+  - pip=24.2
+  - pip:
+      # --- core: submission model and inference ---
+      - numpy==2.1.3
+      - scipy==1.14.1
+      - pandas==2.2.3
+      - scikit-learn==1.5.2
+      - lightgbm==4.5.0
+      # --- optional extras: sequence baselines and the EDA notebook ---
+      # torch CPU wheels live on a separate index
+      - --extra-index-url https://download.pytorch.org/whl/cpu
+      - torch==2.9.1
+      - transformers==4.46.3
+      - jupyterlab==4.3.4
+      - matplotlib==3.9.3
+      # ViennaRNA is used only by the notebook's structure section, which skips
+      # itself when the import fails. Dropping it costs ~0.65 points.
+      - viennarna==2.7.0

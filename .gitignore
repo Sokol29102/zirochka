@@ -1,0 +1,25 @@
+# Organizer data is NOT redistributed. Their README: the task description, MPRA
+# training data, benchmark template and scoring leaflet belong to Yuria-Pharm
+# (YP Biotech). Pass the paths in on the command line instead.
+data/
+*.tsv
+*.docx
+*.pdf
+submission_*.csv
+!Submission/submission_template.csv
+
+# Model weights: reproducible from train.py, and too large to version.
+# Anchored to the repo root, so src/models/ (which is CODE) is NOT ignored.
+/models/
+*.pkl
+*.pt
+*.npy
+
+# Caches
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.venv/
+env/
+.pytest_cache/
+.DS_Store
