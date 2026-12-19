@@ -51,7 +51,7 @@ The seed is fixed in `ires/seed.py` (20261220) and set at the top of every entry
 ├── Makefile                 # make setup / score / train / submit / test
 ├── ires/                    # the library — import ires.*, no sys.path games
 │   ├── data.py              # loading, CELLS, FORBIDDEN_FEATURES
-│   ├── features.py          # featurize(sequences) -> DataFrame
+│   ├── features.py          # featurize(sequences) -> DataFrame, frame_for_model
 │   ├── scoring.py           # the four leaflet blocks
 │   ├── cv.py                # GroupKFold on `cluster`, pooled score + diagnostics
 │   ├── calibrate.py         # post-hoc calibration for S3
@@ -62,9 +62,9 @@ The seed is fixed in `ires/seed.py` (20261220) and set at the top of every entry
 │       ├── cnn.py           # CNN on one-hot sequence       <- negative result
 │       └── ridge.py         # ridge on NT embeddings        <- negative result
 ├── scripts/                 # thin CLIs over the library
-│   ├── train.py             # train.py <train.tsv> --model {gbm,cnn,ridge}
+│   ├── train.py             # train.py <train.tsv> --model {gbm,cnn,ridge} [--out]
 │   ├── predict.py           # the deliverable inference script
-│   ├── evaluate.py
+│   ├── evaluate.py          # same CV, every model, with the raw metrics — work here
 │   └── validate_submission.py
 ├── notebooks/01_eda.ipynb   # recomputes in one run (Run All)
 ├── tests/
@@ -93,6 +93,25 @@ Grouped 5-fold `GroupKFold` on `cluster`, scored with our reimplementation of
 | constant `kappa` — the leaflet's floor | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 |
 
 Out-of-fold validation on training data, not a benchmark result.
+
+### Which script to work in
+
+`scripts/evaluate.py` is the experiment loop: it runs the grouped CV, prints the
+points *and* the raw metrics behind them, and writes nothing. It takes `--model`, so
+every model is measured the same way:
+
+```bash
+python scripts/evaluate.py data/WinOmicsHack_YP_IRES_train.tsv
+python scripts/evaluate.py data/WinOmicsHack_YP_IRES_train.tsv --model cnn
+```
+
+`scripts/train.py` runs the same cross-validation but prints only the points. Its
+reason to exist is `--out`: it refits on all 1686 rows and freezes that model for
+submission day. The frozen model is therefore never the one that was measured — the
+CV number estimates models fitted on 4/5 of the data, and the artefact saw all of it.
+
+Both take the model's input frame from `ires.features.frame_for_model`, so a model is
+never scored on an input its author did not expect.
 
 ### How to read a CV number
 
@@ -241,7 +260,7 @@ to the metagenomic screening the task actually asks for.
 
 ## Tests
 
-`make test` — 26 tests, no organizers' data and no network, a few seconds.
+`make test` — 27 tests, no organizers' data and no network, a few seconds.
 
 `tests/test_scoring.py` guards the scoring invariants: the constant baseline must
 score exactly 0, a perfect prediction exactly 75, a shared positive rescaling must
@@ -253,7 +272,7 @@ unseen benchmark. It also checks that the validator actually rejects a zero rati
 
 `tests/test_cv_report.py` guards the diagnostics: the pooled score must stay bit-equal
 to what `cv_score` returned before they existed, every row must carry exactly one fold
-id, and the scale flag must widen when one fold's predictions are deliberately shifted —
+id, and the scale flag must widen when one fold's predictions are deliberately shifted — 
 a flag that cannot fire is not a flag.
 
 `tests/test_environment.py` checks the deliverables themselves: that the core pins in

@@ -122,3 +122,18 @@ def featurize_one(seq: str) -> dict[str, float]:
 
 def featurize(sequences) -> pd.DataFrame:
     return pd.DataFrame([featurize_one(s) for s in sequences])
+
+
+def frame_for_model(df: pd.DataFrame, model: str) -> pd.DataFrame:
+    """The input frame a model expects: tabular features for `gbm`, the raw
+    `sequence` column for the sequence models, which encode it themselves.
+
+    It lives here rather than in a script because `scripts/train.py` and
+    `scripts/evaluate.py` both need it and must not disagree about it: two
+    copies of this three-line choice is two chances to measure a model on an
+    input its author never intended."""
+    from .models import needs_sequences
+
+    if needs_sequences(model):
+        return df[["sequence"]].reset_index(drop=True)
+    return featurize(df["sequence"])

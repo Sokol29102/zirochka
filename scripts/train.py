@@ -17,22 +17,14 @@ import time
 from pathlib import Path
 
 
-import pandas as pd
 
 from ires.calibrate import apply_calibration, fit_calibration
 from ires.cv import oof_predictions
 from ires.data import CELLS, load_train
-from ires.features import featurize
-from ires.models import MODELS, build, needs_sequences
+from ires.features import frame_for_model
+from ires.models import MODELS, build
 from ires.scoring import score
 from ires.seed import SEED, set_global_seed
-
-
-def build_frame(df: pd.DataFrame, model: str) -> pd.DataFrame:
-    """Tabular features for `gbm`; the raw sequences for the sequence models."""
-    if needs_sequences(model):
-        return df[["sequence"]].reset_index(drop=True)
-    return featurize(df["sequence"])
 
 
 def main() -> int:
@@ -47,7 +39,7 @@ def main() -> int:
     set_global_seed()
     df = load_train(args.train)
     y = {c: df[f"log2_{c}"].astype(float).to_numpy() for c in CELLS}
-    X = build_frame(df, args.model)
+    X = frame_for_model(df, args.model)
     factory = build(args.model)
 
     t0 = time.time()

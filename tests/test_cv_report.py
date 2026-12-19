@@ -93,6 +93,21 @@ def test_scale_gap_grows_when_a_fold_is_shifted(fitted):
     assert gap_after > gap_before
 
 
+def test_frame_for_model_routes_each_model():
+    """`scripts/train.py` and `scripts/evaluate.py` share this one choice, so a
+    model is never measured on an input its author did not expect."""
+    from ires.features import frame_for_model
+
+    df = _fake_training_frame(n=60, seed=7)
+    tabular = frame_for_model(df, "gbm")
+    assert tabular.shape[0] == len(df) and tabular.shape[1] > 1
+    assert "sequence" not in tabular.columns
+    for name in ("cnn", "ridge"):
+        raw = frame_for_model(df, name)
+        assert list(raw.columns) == ["sequence"]
+        assert len(raw) == len(df)
+
+
 def test_oof_predictions_default_signature_unchanged():
     """`with_folds` is opt-in: existing callers keep getting a bare dict."""
     df = _fake_training_frame(n=120, seed=5)
