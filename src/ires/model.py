@@ -28,13 +28,18 @@ PAIRS = (("mtubes", "tcell"), ("mtubes", "hepa"), ("tcell", "hepa"))
 PARAMS = dict(
     n_estimators=600,
     learning_rate=0.03,
-    # Capacity was the single biggest lever left. Pooled grouped CV over
-    # num_leaves 31 / 63 / 127 / 255: 36.03 / 36.70 / 37.13 / 37.38. Each step
-    # is inside the between-fold spread on its own, but the trend is monotone
-    # across all four scoring blocks, which is what a capacity gain looks like
-    # and what noise does not.
+    # Capacity was the single biggest lever left, but the knob is
+    # min_child_samples, not num_leaves. An earlier ladder moved the two
+    # together (31/25, 63/15, 127/10, 255/5 -> 36.03, 36.70, 37.13, 37.38) and
+    # credited num_leaves; on 1348 training rows the trees actually reached
+    # 31/58/84/162 leaves, i.e. num_leaves was not binding above 63 and
+    # min_child_samples was doing the work. Swept on its own at num_leaves=255,
+    # paired over three shuffled partitions, difference against mcs=5:
+    #   1 +0.09   2 +0.20   3 +0.14   8 +0.04   12 -0.05   20 -0.43
+    # A shallow plateau at 2-3, positive on all three partitions, and below 2
+    # it stops paying. Worth +0.2, so the lever is now exhausted.
     num_leaves=255,
-    min_child_samples=5,
+    min_child_samples=2,
     subsample=0.8,
     subsample_freq=1,
     colsample_bytree=0.6,
