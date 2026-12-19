@@ -47,6 +47,19 @@ same value the knob gives at `actives_weight=0`. Every pairwise difference is
 untouched, as predicted. It buys nothing because the correction is an
 mtubes/tcell score and `hepa` is ruined by it, 0.526 -> 0.297 -> 0.201.
 
+Paired against `gbm` on identical folds (`scripts/paired.py`, 5 folds x 3
+seeds), which is the test that settles it:
+
+    actives_weight 0.4    +0.222 +/- 0.168, positive in 8 of 15
+    actives_weight 0.6    +0.193 +/- 0.206, positive in 7 of 15
+
+Zero at both. Note which way round they come out: 0.6 is the better of the two
+on the pooled score (36.32 against 36.22) and the worse of the two when paired.
+That is what picking a weight on the same cross-validation you then measure on
+looks like -- it improves the number, not the model. Folds 0 and 2 are positive
+on every seed and folds 1 and 4 negative on every seed, so the variation is in
+which rows a fold holds, not in the model being better.
+
 Under "pool", `mtubes` rank rises monotonically with the weight, 0.160 ->
 0.206, which is the best `mtubes` number measured on this feature set. S4 pays
 for all of it. That is the shape of every result here: we are moving the same
