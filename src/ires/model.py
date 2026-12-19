@@ -18,6 +18,7 @@ import pandas as pd
 from lightgbm import LGBMClassifier, LGBMRegressor
 
 from scipy.stats import norm, rankdata
+from sklearn.model_selection import GroupKFold, KFold
 
 from .data import CELLS
 from .scoring import R_LO
@@ -155,7 +156,12 @@ class IresModel:
         self.hepa_clf_: LGBMClassifier | None = None
         self.hepa_clf_stats_: tuple[float, float] = (0.0, 1.0)
 
-    def fit(self, X: pd.DataFrame, y: dict[str, np.ndarray]) -> "IresModel":
+    def fit(self, X: pd.DataFrame, y: dict[str, np.ndarray],
+            groups: np.ndarray | None = None) -> "IresModel":
+        """`groups` is the homology cluster per row. The actives-head
+        standardisation splits on it; without it that split falls back to
+        plain KFold, which leaks motifs between homologous sequences and
+        widens the sd it measures."""
         for cell in CELLS:
             t = np.asarray(y[cell], float)
             m = np.isfinite(t)
@@ -184,8 +190,8 @@ class IresModel:
                 at = rank_gauss(t[m]) if self.rank_targets else t[m]
                 mdl = LGBMRegressor(**self.actives_params_).fit(X[m], at, sample_weight=w)
                 self.actives_models_[cell] = mdl
-                self._fitting_cell_ = cell
-                self.actives_stats_[cell] = self._actives_stats(X, m, t, w)
+                g = None if groups is None else np.asarray(groups)[m]
+                self.actives_stats_[cell] = self._actives_stats(X[m], at, w, mdl, g)
         if self.hepa_classifier_weight > 0:
             t = np.asarray(y["hepa"], float)
             m = np.isfinite(t)
@@ -226,32 +232,42 @@ class IresModel:
             out[c] = (1 - w) * direct[c] + w * (level + offs[c])
         return self._add_hepa_clf(X, self._add_actives(X, out))
 
-    def _actives_stats(self, X: pd.DataFrame, m: np.ndarray, t: np.ndarray,
-                       w: np.ndarray) -> tuple[float, float]:
+    def _actives_stats(self, Xa: pd.DataFrame, target: np.ndarray, w: np.ndarray,
+                       mdl: LGBMRegressor,
+                       groups: np.ndarray | None) -> tuple[float, float]:
         """Mean and sd of the actives head's predictions, taken out of fold.
 
-        Taking them in sample -- predicting the very rows the head was just
-        fitted on -- overstates the spread, so the z-score added at
-        `actives_weight` sits on a different scale at benchmark time than it
-        did when the weight was chosen. These inner folds are grouped by row
-        order only, which is enough because the statistic is a mean and an sd,
-        not a prediction.
+        Everything here is already restricted to that cell type's active rows,
+        and `target` is the same transformed target the head itself was fitted
+        on. Both matter: the z-score added at `actives_weight` has to sit on the
+        scale the weight was chosen against, and before this was fixed the fold
+        models were fitted on the raw log2 while the head they standardise was
+        fitted on `rank_gauss` of it, so mu and sd came from a different target
+        space entirely. The population is the active rows in both branches --
+        taking the fallback over the whole frame, including rows this head was
+        never fitted for, made the two branches non-comparable.
+
+        Taking the statistics in sample -- predicting the very rows the head was
+        just fitted on -- overstates the spread, which is the reason for the
+        folds. They are grouped by homology cluster where groups are available,
+        because a random split puts near-identical sequences on both sides and
+        gives back the in-sample spread it was meant to avoid.
         """
         k = max(2, int(self.actives_stat_splits))
-        idx = np.flatnonzero(m)
-        mdl = self.actives_models_[self._fitting_cell_]
-        if self.actives_stat_splits < 2 or len(idx) < 3 * k:
-            raw = mdl.predict(X)          # legacy, in-sample
+        n = len(Xa)
+        if self.actives_stat_splits < 2 or n < 3 * k:
+            raw = mdl.predict(Xa)
             return float(raw.mean()), float(raw.std()) or 1.0
-        rng = np.random.RandomState(self.params_.get("random_state", SEED))
-        order = rng.permutation(len(idx))
-        preds = np.empty(len(idx))
-        for f in range(k):
-            te = order[f::k]
-            tr = np.concatenate([order[j::k] for j in range(k) if j != f])
+        seed = self.params_.get("random_state", SEED)
+        if groups is not None and len(np.unique(groups)) >= k:
+            folds = list(GroupKFold(n_splits=k).split(Xa, groups=groups))
+        else:
+            folds = list(KFold(n_splits=k, shuffle=True, random_state=seed).split(Xa))
+        preds = np.empty(n)
+        for tr, te in folds:
             sub = LGBMRegressor(**self.actives_params_).fit(
-                X.iloc[idx[tr]], t[idx[tr]], sample_weight=w[tr])
-            preds[te] = sub.predict(X.iloc[idx[te]])
+                Xa.iloc[tr], target[tr], sample_weight=w[tr])
+            preds[te] = sub.predict(Xa.iloc[te])
         return float(preds.mean()), float(preds.std()) or 1.0
 
     def _add_actives(self, X: pd.DataFrame, out: dict[str, np.ndarray]) -> dict[str, np.ndarray]:

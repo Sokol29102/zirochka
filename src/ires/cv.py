@@ -41,8 +41,10 @@ def oof_predictions(X: pd.DataFrame, y: dict[str, np.ndarray], groups, model_fac
                     n_splits: int = 5, seed: int | None = None) -> dict[str, np.ndarray]:
     n = len(X)
     oof = {c: np.full(n, np.nan) for c in CELLS}
+    groups = np.asarray(groups)
     for tr, te in group_folds(groups, n_splits, seed):
-        m = model_factory().fit(X.iloc[tr], {c: np.asarray(y[c], float)[tr] for c in CELLS})
+        m = model_factory().fit(X.iloc[tr], {c: np.asarray(y[c], float)[tr] for c in CELLS},
+                                groups=groups[tr])
         p = m.predict(X.iloc[te])
         for c in CELLS:
             oof[c][te] = p[c]

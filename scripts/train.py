@@ -25,11 +25,19 @@ ACTIVES_WEIGHT = 0.4
 # the rank transform.
 RANK_TARGETS = True
 DELTA_OBJECTIVE = "huber"
+# Hepatocytes get their own two knobs; see experiments/sweep_hepa.py for why
+# hepa is a different estimation problem and what else was tried and rejected.
+# Paired over the same three partitions: +0.30, positive on all three, with S4
+# giving back 0.02 of it.
+HEPA_DELTA_WEIGHT = 0.30
+HEPA_CLASSIFIER_WEIGHT = 0.30
 
 
 def build_model() -> IresModel:
     return IresModel(DELTA_WEIGHT, ACTIVES_WEIGHT,
-                     rank_targets=RANK_TARGETS, delta_objective=DELTA_OBJECTIVE)
+                     rank_targets=RANK_TARGETS, delta_objective=DELTA_OBJECTIVE,
+                     hepa_delta_weight=HEPA_DELTA_WEIGHT,
+                     hepa_classifier_weight=HEPA_CLASSIFIER_WEIGHT)
 
 
 def main() -> int:
@@ -59,7 +67,7 @@ def main() -> int:
           f"{np.array2string(folds, precision=2)}")
     print("   a difference under about 1 point is inside this spread")
 
-    model = build_model().fit(X, y)
+    model = build_model().fit(X, y, groups=df["cluster"].to_numpy())
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     with out.open("wb") as fh:
