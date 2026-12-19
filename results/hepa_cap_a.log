@@ -1,0 +1,18 @@
+  base               part=None total 37.799 S2  6.84 S3  1.49  mtubes=+0.190 tcell=+0.407 hepa=+0.543  [145s]
+  base               part=101  total 37.773 S2  7.07 S3  1.48  mtubes=+0.228 tcell=+0.403 hepa=+0.548  [150s]
+  base               part=202  total 37.261 S2  6.71 S3  1.39  mtubes=+0.208 tcell=+0.366 hepa=+0.545  [155s]
+= base               total 37.611  rho_active mean mtubes=+0.209 tcell=+0.392 hepa=+0.545
+
+  hepa_act_63        part=None total 37.805 S2  6.85 S3  1.49  mtubes=+0.190 tcell=+0.407 hepa=+0.545  [164s]
+  hepa_act_63        part=101  total 37.773 S2  7.08 S3  1.48  mtubes=+0.228 tcell=+0.403 hepa=+0.550  [194s]
+  hepa_act_63        part=202  total 37.224 S2  6.70 S3  1.38  mtubes=+0.208 tcell=+0.366 hepa=+0.542  [156s]
+= hepa_act_63        total 37.601  rho_active mean mtubes=+0.209 tcell=+0.392 hepa=+0.546
+
+  hepa_act_255       part=None total 37.769 S2  6.82 S3  1.47  mtubes=+0.190 tcell=+0.407 hepa=+0.541  [171s]
+  hepa_act_255       part=101  total 37.788 S2  7.08 S3  1.47  mtubes=+0.228 tcell=+0.403 hepa=+0.550  [164s]
+  hepa_act_255       part=202  total 37.239 S2  6.71 S3  1.39  mtubes=+0.208 tcell=+0.366 hepa=+0.545  [170s]
+= hepa_act_255       total 37.599  rho_active mean mtubes=+0.209 tcell=+0.392 hepa=+0.545
+
+paired differences against base, per partition:
+  hepa_act_63        total [ 0.006  0.    -0.037] mean -0.010   d_rho mtubes=+0.000 tcell=+0.000 hepa=+0.000
+  hepa_act_255       total [-0.03   0.015 -0.021] mean -0.012   d_rho mtubes=+0.000 tcell=+0.000 hepa=-0.000

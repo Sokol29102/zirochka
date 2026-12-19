@@ -135,6 +135,11 @@ class IresModel:
     actives_weight: float = 0.0
     params: dict | None = None
     actives_params: dict | None = None
+    #: Overrides for one cell type's actives head, on top of `actives_params`.
+    #: ACTIVES_PARAMS was sized for the mtubes head's 207 active rows; hepa has
+    #: 895, so the same small head may simply be underfitted there. Default
+    #: None keeps every cell type on the shared parameters.
+    actives_params_cell: dict | None = None
     actives_stat_splits: int = 3
     rank_targets: bool = False
     delta_objective: str | None = None
@@ -147,6 +152,9 @@ class IresModel:
     def __post_init__(self) -> None:
         self.params_ = {**PARAMS, **(self.params or {})}
         self.actives_params_ = {**ACTIVES_PARAMS, **(self.actives_params or {})}
+        self.actives_params_cell_ = {
+            c: {**self.actives_params_, **((self.actives_params_cell or {}).get(c) or {})}
+            for c in CELLS}
         self.cell_models_: dict[str, LGBMRegressor] = {}
         self.delta_models_: dict[tuple[str, str], LGBMRegressor] = {}
         self.actives_models_: dict[str, LGBMRegressor] = {}
@@ -188,10 +196,11 @@ class IresModel:
                 m = np.isfinite(t) & (t > 0)
                 w = _sample_weights(t[m])
                 at = rank_gauss(t[m]) if self.rank_targets else t[m]
-                mdl = LGBMRegressor(**self.actives_params_).fit(X[m], at, sample_weight=w)
+                ap = self.actives_params_cell_[cell]
+                mdl = LGBMRegressor(**ap).fit(X[m], at, sample_weight=w)
                 self.actives_models_[cell] = mdl
                 g = None if groups is None else np.asarray(groups)[m]
-                self.actives_stats_[cell] = self._actives_stats(X[m], at, w, mdl, g)
+                self.actives_stats_[cell] = self._actives_stats(X[m], at, w, mdl, g, ap)
         if self.hepa_classifier_weight > 0:
             t = np.asarray(y["hepa"], float)
             m = np.isfinite(t)
@@ -233,8 +242,8 @@ class IresModel:
         return self._add_hepa_clf(X, self._add_actives(X, out))
 
     def _actives_stats(self, Xa: pd.DataFrame, target: np.ndarray, w: np.ndarray,
-                       mdl: LGBMRegressor,
-                       groups: np.ndarray | None) -> tuple[float, float]:
+                       mdl: LGBMRegressor, groups: np.ndarray | None,
+                       params: dict | None = None) -> tuple[float, float]:
         """Mean and sd of the actives head's predictions, taken out of fold.
 
         Everything here is already restricted to that cell type's active rows,
@@ -265,7 +274,7 @@ class IresModel:
             folds = list(KFold(n_splits=k, shuffle=True, random_state=seed).split(Xa))
         preds = np.empty(n)
         for tr, te in folds:
-            sub = LGBMRegressor(**self.actives_params_).fit(
+            sub = LGBMRegressor(**(params or self.actives_params_)).fit(
                 Xa.iloc[tr], target[tr], sample_weight=w[tr])
             preds[te] = sub.predict(Xa.iloc[te])
         return float(preds.mean()), float(preds.std()) or 1.0

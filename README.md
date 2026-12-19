@@ -303,6 +303,10 @@ positive number. So we shift per cell type and shrink by one common lambda:
   (-50 and -200..-50) that Gritsenko 2017 points at. Four blocks, three
   partitions each: all zero or negative, and a window further upstream scores
   the same, so the windowing itself does nothing.
+- `notes/hepa-capacity.md` -- raising hepa's capacity, after the known monotone
+  losses from lowering it. Four lanes, three partitions each: the hepa actives
+  head from 15 to 255 leaves leaves correlation among its actives identical in
+  the third decimal, and a 511-leaf trunk scores +0.000.
 - `notes/reliability-ceiling.md` -- how much of the 75 points the assay's own
   noise allows. S2 ceiling 17.56/18 on the organizers' R_lo, 15.22/18 on a
   pessimistic estimate from homology clusters, against 6.88/18 achieved:
