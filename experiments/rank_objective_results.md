@@ -33,7 +33,7 @@ Paired difference in total against the baseline, per partition:
 | actives lambda | actives-only | 37.36 | -0.14 / -0.08 / -0.30 | **-0.17** | -0.21 | +0.02 | +0.08 | -0.06 |
 | deltas flat | three delta heads | 37.26 | -0.32 / -0.27 / -0.24 | **-0.28** | -0.07 | -0.17 | -0.10 | +0.06 |
 | cells composite | per-cell heads | 37.23 | +0.03 / -0.45 / -0.48 | **-0.30** | -0.03 | -0.03 | -0.09 | -0.14 |
-| composite lvl3 | per-cell heads | 37.45 | -0.39 (1 of 3) | **-0.39** | -0.25 | +0.06 | +0.00 | -0.21 |
+| composite lvl3 | per-cell heads | 36.79 | -0.39 / -0.86 / -0.98 | **-0.75** | -0.32 | -0.13 | -0.10 | -0.20 |
 | composite raw | per-cell heads | 37.07 | -0.17 / -0.59 / -0.64 | **-0.47** | -0.05 | -0.17 | -0.17 | -0.06 |
 | composite raw3 | per-cell heads | 36.73 | -0.51 / -1.00 / -0.91 | **-0.81** | -0.26 | -0.22 | -0.21 | -0.12 |
 
@@ -51,7 +51,7 @@ that squared-error term.
 1. **The loss is not what is binding.** Not one variant is above zero on the
    mean, and the two that touch zero do it by sitting inside fold noise, not by
    winning. The ordering is the tell: the further a variant moves from the
-   current setup, the worse it does, monotonically (-0.11 for the mildest,
+   current setup, the worse it does, monotonically (-0.09 for the mildest,
    -0.81 for `composite raw3`, which replaces both the loss and the target
    scale). That is the shape of a model already at a local optimum its
    objective is not holding back.
@@ -76,7 +76,12 @@ that squared-error term.
    scale. Mapping the head back onto the delta target's mean and sd recovers
    the units but not the information.
 
-5. **Aiming the squared-error term at S3 makes S3 worse** (`composite raw`
+5. **Weighting the squared-error term up makes it worse still**: `lvl3`
+   triples it and loses 0.75, `raw3` does both and loses 0.81, each worse than
+   its own milder version on every partition. The dose-response runs the wrong
+   way throughout, which is what rules out "the right idea, wrongly tuned".
+
+6. **Aiming the squared-error term at S3 makes S3 worse** (`composite raw`
    dS3 -0.17, `composite raw3` -0.21), which is the clearest single result
    here. S3 is 1.58 of 15 not because the heads fit the wrong quantity but
    because the shared calibration lambda (0.2-0.25) shrinks almost all the
