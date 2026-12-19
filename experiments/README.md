@@ -17,4 +17,8 @@ roughly one point says nothing. Pass the training TSV as the first argument.
   on the cell-invariant level and one on the cell-varying remainder, per-cell
   level coefficients, and `kappa_c` against the fold's own actives mean. Also
   prints S3 as a function of the correlation among actives, which is what
-  actually bounds the block. Results in `notes/s3-calibration.md`.
+  actually bounds the block. Results in `notes/s3-calibration.md`. The full run
+  refits the blend fifteen times and takes tens of minutes; `--partitions 1
+  --splits 3` is a few minutes and reproduces every conclusion qualitatively,
+  but a single partition's differences are inside the fold spread and mean
+  nothing on their own.

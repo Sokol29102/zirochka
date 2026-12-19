@@ -114,7 +114,11 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("train")
     ap.add_argument("--splits", type=int, default=5)
+    ap.add_argument("--partitions", type=int, default=len(PARTITIONS),
+                    help="how many of the three shuffled partitions to use. 1 is a "
+                         "smoke test and its single-partition differences mean nothing")
     args = ap.parse_args()
+    partitions = PARTITIONS[:max(1, args.partitions)]
 
     import train as trainmod  # scripts/train.py, for the shipped blend
 
@@ -126,7 +130,7 @@ def main() -> int:
     n = len(X)
 
     parts = {}
-    for seed in PARTITIONS:
+    for seed in partitions:
         t0 = time.time()
         oof = {c: np.full(n, np.nan) for c in CELLS}
         fold_of = np.full(n, -1)
@@ -143,7 +147,7 @@ def main() -> int:
     all_rows = np.ones(n, bool)
 
     print("\n=== S4 is invariant in alpha and in positive beta ===")
-    oof, _ = parts[PARTITIONS[0]]
+    oof, _ = parts[partitions[0]]
     ref = score(y, calibrate(oof, y, 0.25, 0.25, all_rows)).s4
     for al in (0.1, 0.25, 0.3, 0.6, 1.0):
         s = score(y, calibrate(oof, y, al, 0.25, all_rows)).s4
@@ -154,7 +158,7 @@ def main() -> int:
 
     for r_hi in ("fold", "leaflet"):
         print(f"\n################ r_hi={r_hi} ################")
-        for seed in PARTITIONS:
+        for seed in partitions:
             oof, fold_of = parts[seed]
             base, _ = honest(oof, y, fold_of, trainmod.LAMBDA, trainmod.LAMBDA, r_hi)
             s_base = score(y, base, r_hi=r_hi)
@@ -182,7 +186,7 @@ def main() -> int:
         print("\n  fine shared-lambda grid, honest per fold")
         grid = np.round(np.arange(0.15, 0.41, 0.01), 2)
         curves = []
-        for seed in PARTITIONS:
+        for seed in partitions:
             oof, fold_of = parts[seed]
             row = [score(y, honest(oof, y, fold_of, l, l, r_hi)[0], r_hi=r_hi).total
                    for l in grid]
@@ -198,7 +202,7 @@ def main() -> int:
     print("    S3_c = 5 * R_hi * (1 - sqrt(1 - r^2)) / (R_hi - R_lo)")
     tot = np.zeros(2)
     for c in CELLS:
-        rs = [correlation_ceiling(parts[s][0], y)[c] for s in PARTITIONS]
+        rs = [correlation_ceiling(parts[s][0], y)[c] for s in partitions]
         r, s3, s3p, need = (float(np.mean([x[i] for x in rs])) for i in range(4))
         tot += (s3, s3p)
         print(f"  {c:7s} r={r:.3f}  S3={s3:.2f}/5  S2={6*r:.2f}/6  "
