@@ -10,12 +10,13 @@ TRUTH    ?= $(TRAIN)
 OUT      ?= submission_zirochka.csv
 PY       ?= python
 
-.PHONY: help setup setup-all score score-file train submit test notebook all
+.PHONY: help setup setup-all score score-file report train submit test notebook all
 
 help:
 	@echo "make setup                 install the core package (editable)"
 	@echo "make setup-all             core + nn + notebook + dev extras"
 	@echo "make score  TRAIN=...      grouped-CV score, no artefact written"
+	@echo "make report TRAIN=...      full metrics for every saved OOF file"
 	@echo "make train  TRAIN=...      fit on all data, write $(MODEL)"
 	@echo "make submit TEMPLATE=...   predict and validate into $(OUT)"
 	@echo "make score-file SUB=... TRUTH=...   score a submission CSV against labels"
@@ -30,6 +31,9 @@ setup-all:
 
 score:
 	$(PY) scripts/train.py $(TRAIN)
+
+report:
+	PYTHONPATH=. $(PY) scripts/report.py $(TRAIN)
 
 score-file:
 	$(PY) scripts/score.py $(SUB) --truth $(TRUTH)

@@ -13,8 +13,13 @@ python scripts/evaluate.py data/WinOmicsHack_YP_IRES_train.tsv --model mine --ou
 Read them all:
 
 ```bash
-python scripts/blend.py data/WinOmicsHack_YP_IRES_train.tsv
+PYTHONPATH=. python scripts/report.py data/WinOmicsHack_YP_IRES_train.tsv
 ```
+
+That is the report to read after any run: blocks, per-cell detail, both `r_hi`
+conventions, the fold-to-fold spread, rank inside the actives against `length`
+alone, and the error correlation between models. `scripts/blend.py` is the other
+reader, and it combines rather than measures.
 
 These files are the team protocol. `GroupKFold` on `cluster` has no random state,
 so the folds are identical for everyone, on every machine: an OOF array from one
