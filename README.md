@@ -53,7 +53,7 @@ The seed is fixed in `ires/seed.py` (20261220) and set at the top of every entry
 │   ├── data.py              # loading, CELLS, FORBIDDEN_FEATURES
 │   ├── features.py          # featurize(sequences) -> DataFrame
 │   ├── scoring.py           # the four leaflet blocks
-│   ├── cv.py                # GroupKFold on `cluster`
+│   ├── cv.py                # GroupKFold on `cluster`, pooled score + diagnostics
 │   ├── calibrate.py         # post-hoc calibration for S3
 │   ├── cli.py               # console-script shims
 │   └── models/
@@ -93,6 +93,40 @@ Grouped 5-fold `GroupKFold` on `cluster`, scored with our reimplementation of
 | constant `kappa` — the leaflet's floor | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 |
 
 Out-of-fold validation on training data, not a benchmark result.
+
+### How to read a CV number
+
+The headline is the **pooled** score: every row is predicted once, by the fold that
+held it out, and the scorer runs once over all 1686. That is how the benchmark is
+scored — one file, one metric — and it is steadier than averaging five folds, because
+`mtubes` has 207 actives in total and a Spearman over ~41 of them per fold is mostly
+noise. `scripts/evaluate.py` prints two diagnostics beside it (`ires.cv.cv_report`):
+
+```
+pooled                 S1 12.97/21  S2  6.21/18  S3  0.00/15  S4 15.64/21  = 34.82/75
+per-fold               35.30 +/- 0.71  (noise floor: a change under ~0.71 is not measurable here)
+   fold 0 … fold 4     35.17  34.20  35.10  35.69  36.35
+pooled, fold-z-scored  33.79/75   scale gap 1.04  (folds share a scale)
+   mtubes  fold means [-4.048, -4.273, -4.293, -4.223, -4.293]  spread 0.245 = 11% of sd
+   tcell   fold means [-3.401, -3.737, -3.751, -3.810, -3.681]  spread 0.409 = 17% of sd
+   hepa    fold means [-0.133, -0.052, -0.035, -0.031, -0.095]  spread 0.102 = 11% of sd
+```
+
+**Per-fold spread is the noise floor.** The pooled score has no error bar of its own;
+the fold-to-fold standard deviation, **0.71 points**, is the scale on which to read a
+claimed gain. Several improvements recorded below (`+0.47` for the noise-band weights,
+`+0.26` for the rank blend) are at or under it. They were measured as paired
+comparisons on identical folds, which is far more sensitive than this spread suggests,
+but anything in that range wants a multi-seed check before it is believed.
+
+**The scale gap is a flag, not a fix.** Pooling five models' outputs into one ranking
+assumes they are on a comparable scale; a systematically shifted fold would distort S1
+and S4. Re-scoring with each fold z-scored separately measures how much of the pooled
+number rests on that assumption. Here the gap is 1.04 points and fold means sit within
+11–17 % of a standard deviation, so the folds agree. Z-scoring *as the headline* is
+worse (33.79 vs 34.82): the between-fold differences in level are partly real signal,
+not drift. Watch the gap when a model trains less stably than `gbm` — the CNN is the
+obvious candidate.
 
 Timings: `gbm` trains in 14 s and predicts 430 rows in 0.5 s; `cnn` takes 261 s for
 all five folds on an RTX 5060 Ti. Nothing on the submission path imports torch, so a
@@ -207,7 +241,7 @@ to the metagenomic screening the task actually asks for.
 
 ## Tests
 
-`make test` — 19 tests, no organizers' data and no network, a few seconds.
+`make test` — 26 tests, no organizers' data and no network, a few seconds.
 
 `tests/test_scoring.py` guards the scoring invariants: the constant baseline must
 score exactly 0, a perfect prediction exactly 75, a shared positive rescaling must
@@ -216,6 +250,11 @@ leave S1/S2/S4 untouched, and `cluster` must stay in `FORBIDDEN_FEATURES`.
 `tests/test_inference_roundtrip.py` drives train → freeze → predict → validate on
 synthetic data, because that chain is what runs once, under time pressure, on an
 unseen benchmark. It also checks that the validator actually rejects a zero ratio.
+
+`tests/test_cv_report.py` guards the diagnostics: the pooled score must stay bit-equal
+to what `cv_score` returned before they existed, every row must carry exactly one fold
+id, and the scale flag must widen when one fold's predictions are deliberately shifted —
+a flag that cannot fire is not a flag.
 
 `tests/test_environment.py` checks the deliverables themselves: that the core pins in
 `pyproject.toml`, `environment.yml` and `requirements.txt` are identical, that

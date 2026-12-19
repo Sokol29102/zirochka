@@ -13,7 +13,7 @@ import numpy as np
 from ires.data import CELLS, load_train
 from ires.features import featurize
 from ires.models.gbm import IresModel
-from ires.cv import cv_score
+from ires.cv import cv_report
 from ires.scoring import LEAFLET_KAPPA, score
 from ires.seed import set_global_seed
 
@@ -41,9 +41,12 @@ def main() -> int:
     print(f"constant kappa floor   {score(y, const, r_hi='fold')}")
 
     t0 = time.time()
-    s, oof = cv_score(X, y, df["cluster"].to_numpy(), lambda: IresModel(args.delta_weight, args.actives_weight),
-                      n_splits=args.splits)
-    print(f"grouped CV (dw={args.delta_weight}, aw={args.actives_weight})  {s}   [{time.time()-t0:.0f}s]")
+    rep, oof, _ = cv_report(X, y, df["cluster"].to_numpy(),
+                            lambda: IresModel(args.delta_weight, args.actives_weight),
+                            n_splits=args.splits)
+    s = rep.pooled
+    print(f"grouped CV (dw={args.delta_weight}, aw={args.actives_weight})   [{time.time()-t0:.0f}s]")
+    print(rep)
     for k, v in s.detail.items():
         print("   ", k, json.dumps({kk: round(vv, 4) for kk, vv in v.items()}))
 
