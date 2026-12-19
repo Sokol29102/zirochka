@@ -17,6 +17,8 @@ import numpy as np
 import pandas as pd
 from lightgbm import LGBMRegressor
 
+from scipy.stats import norm, rankdata
+
 from .data import CELLS
 from .scoring import R_LO
 from .seed import SEED
@@ -77,6 +79,20 @@ def _sample_weights(target: np.ndarray) -> np.ndarray:
 DELTA_FLOOR = R_LO * float(np.sqrt(2))
 
 
+def rank_gauss(v: np.ndarray) -> np.ndarray:
+    """Rank-gaussianise, then put back the original mean and sd.
+
+    Three of the four scoring blocks read only ranks, but every head minimises
+    squared error on raw log2, whose lower tail reaches -8.5. Those rows
+    dominate the gradient and buy nothing on any ranking block. Rescaling to
+    the original location and spread keeps delta reconciliation and the
+    calibration step in the same units they expect.
+    """
+    r = rankdata(v) / (len(v) + 1.0)
+    z = norm.ppf(r)
+    return float(v.mean()) + float(v.std() or 1.0) * (z - z.mean()) / (z.std() or 1.0)
+
+
 def _delta_weights(delta: np.ndarray) -> np.ndarray:
     w = np.ones(len(delta))
     w[np.isfinite(delta) & (np.abs(delta) <= DELTA_FLOOR)] = NOISE_BAND_WEIGHT
@@ -93,6 +109,8 @@ class IresModel:
     params: dict | None = None
     actives_params: dict | None = None
     actives_stat_splits: int = 3
+    rank_targets: bool = False
+    delta_objective: str | None = None
 
     def __post_init__(self) -> None:
         self.params_ = {**PARAMS, **(self.params or {})}
@@ -108,21 +126,30 @@ class IresModel:
         for cell in CELLS:
             t = np.asarray(y[cell], float)
             m = np.isfinite(t)
+            # Masks and weights always come from the raw target: the noise band
+            # is defined on the measured log2 scale and the active set by its
+            # sign, and neither survives a rank transform.
+            target = rank_gauss(t[m]) if self.rank_targets else t[m]
             self.cell_models_[cell] = LGBMRegressor(**self.params_).fit(
-                X[m], t[m], sample_weight=_sample_weights(t[m]))
+                X[m], target, sample_weight=_sample_weights(t[m]))
         if self.delta_weight > 0:
             for a, b in PAIRS:
                 ta, tb = np.asarray(y[a], float), np.asarray(y[b], float)
                 m = np.isfinite(ta) & np.isfinite(tb)
                 d = (ta - tb)[m]
-                self.delta_models_[(a, b)] = LGBMRegressor(**self.params_).fit(
-                    X[m], d, sample_weight=_delta_weights(d))
+                dp = dict(self.params_)
+                if self.delta_objective:
+                    dp["objective"] = self.delta_objective
+                self.delta_models_[(a, b)] = LGBMRegressor(**dp).fit(
+                    X[m], rank_gauss(d) if self.rank_targets else d,
+                    sample_weight=_delta_weights(d))
         if self.actives_weight > 0:
             for cell in CELLS:
                 t = np.asarray(y[cell], float)
                 m = np.isfinite(t) & (t > 0)
                 w = _sample_weights(t[m])
-                mdl = LGBMRegressor(**self.actives_params_).fit(X[m], t[m], sample_weight=w)
+                at = rank_gauss(t[m]) if self.rank_targets else t[m]
+                mdl = LGBMRegressor(**self.actives_params_).fit(X[m], at, sample_weight=w)
                 self.actives_models_[cell] = mdl
                 self._fitting_cell_ = cell
                 self.actives_stats_[cell] = self._actives_stats(X, m, t, w)

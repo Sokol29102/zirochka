@@ -55,12 +55,27 @@ def main() -> int:
     p, t = _log2_by_guid(sub, "submission"), _log2_by_guid(truth, "truth")
     guids = t[CELLS[0]].index
     missing = set(guids) - set(p[CELLS[0]].index)
+    extra = set(p[CELLS[0]].index) - set(guids)
     if missing:
         raise SystemExit(f"submission is missing {len(missing)} guids, "
                          f"e.g. {sorted(missing)[:3]}")
+    if extra:
+        raise SystemExit(f"submission has {len(extra)} guids that are not in the "
+                         f"truth file, e.g. {sorted(extra)[:3]}")
 
     y_true = {c: t[c].loc[guids].to_numpy() for c in CELLS}
     y_pred = {c: p[c].reindex(guids).to_numpy() for c in CELLS}
+
+    # score() masks a row where either side is NaN, which is right for a missing
+    # *measurement* (88 training rows have no hepa) and wrong for a missing
+    # *prediction*: that would quietly shrink the denominator and hide the bug.
+    # Ground truth may be incomplete here; our predictions may not.
+    for c in CELLS:
+        bad = int((~np.isfinite(y_pred[c])).sum())
+        if bad:
+            raise SystemExit(f"{bad} of {len(guids)} predictions for {c} are "
+                             f"missing or non-positive; every benchmark row "
+                             f"must carry a usable prediction")
     s = score(y_true, y_pred, r_hi="leaflet")
     print(f"joined {len(guids)} rows on guid")
     print(f"official constants: {s}")

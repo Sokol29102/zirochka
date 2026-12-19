@@ -19,6 +19,17 @@ from ires.seed import SEED, set_global_seed
 
 DELTA_WEIGHT = 0.6
 ACTIVES_WEIGHT = 0.4
+# Both measured as paired per-partition gains over three shuffled grouped-CV
+# partitions: rank targets +0.21, rank + huber deltas +0.28, positive on every
+# partition.  Huber on its own is +0.01, i.e. nothing; it only helps on top of
+# the rank transform.
+RANK_TARGETS = True
+DELTA_OBJECTIVE = "huber"
+
+
+def build_model() -> IresModel:
+    return IresModel(DELTA_WEIGHT, ACTIVES_WEIGHT,
+                     rank_targets=RANK_TARGETS, delta_objective=DELTA_OBJECTIVE)
 
 
 def main() -> int:
@@ -35,7 +46,7 @@ def main() -> int:
 
     t0 = time.time()
     oof = oof_predictions(X, y, df["cluster"].to_numpy(),
-                          lambda: IresModel(DELTA_WEIGHT, ACTIVES_WEIGHT), args.splits)
+                          build_model, args.splits)
     centers, lam = fit_calibration(oof, y)
     print(f"calibration: lambda={lam}, centers=" +
           ", ".join(f"{c}={centers[c]:.3f}" for c in CELLS))
@@ -48,7 +59,7 @@ def main() -> int:
           f"{np.array2string(folds, precision=2)}")
     print("   a difference under about 1 point is inside this spread")
 
-    model = IresModel(DELTA_WEIGHT, ACTIVES_WEIGHT).fit(X, y)
+    model = build_model().fit(X, y)
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     with out.open("wb") as fh:

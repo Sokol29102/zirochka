@@ -16,7 +16,15 @@ def main() -> int:
     ap.add_argument("submission")
     ap.add_argument("--template", default=None,
                     help="check guids and sequences are carried over unchanged")
+    ap.add_argument("--skip-template-check", action="store_true",
+                    help="allow validating without a template; never use on the "
+                         "file we actually submit")
     args = ap.parse_args()
+    if not args.template and not args.skip_template_check:
+        print("ERROR --template is required: completeness against the benchmark "
+              "file is the only check that catches a missing row. Pass "
+              "--skip-template-check only for a partial file.", file=sys.stderr)
+        return 1
 
     errors: list[str] = []
     df = pd.read_csv(args.submission, dtype={"guid": str, "sequence": str})
@@ -25,12 +33,17 @@ def main() -> int:
         print("\n".join(f"ERROR {e}" for e in errors), file=sys.stderr)
         return 1
 
+    if len(df) == 0:
+        errors.append("no data rows: a header-only file would score nothing")
     if df["guid"].isna().any() or (df["guid"].str.strip() == "").any():
         errors.append("empty guid")
     if df["guid"].duplicated().any():
         dups = df.loc[df["guid"].duplicated(), "guid"].tolist()[:5]
         errors.append(f"duplicate guids, e.g. {dups}")
-    bad_seq = df["sequence"].fillna("").str.upper().str.strip("ACGTUN") != ""
+    seq = df["sequence"].fillna("").str.strip()
+    if (seq == "").any():
+        errors.append(f"{int((seq == '').sum())} empty sequences")
+    bad_seq = seq.str.upper().str.strip("ACGTUN") != ""
     if bad_seq.any():
         errors.append(f"{int(bad_seq.sum())} sequences contain characters outside ACGTUN")
 
@@ -46,16 +59,24 @@ def main() -> int:
 
     if args.template:
         t = pd.read_csv(args.template, dtype=str).fillna("")
-        t = t[t["sequence"].str.strip() != ""]
-        if len(t) != len(df):
+        # Filter on guid, not sequence. The template the organizers ship is
+        # completely blank (271 rows of commas), and the real benchmark may well
+        # arrive with guid and sequence filled but predictions empty. Keying the
+        # filter on sequence turned a blank template into a silent no-op.
+        t = t[t["guid"].str.strip() != ""]
+        if len(t) == 0:
+            errors.append(f"{args.template} carries no guids, so it cannot be "
+                          f"cross-checked against; this is the blank placeholder, "
+                          f"not the benchmark file")
+        elif len(t) != len(df):
             errors.append(f"row count {len(df)} does not match template's {len(t)}")
-        missing = set(t["guid"]) - set(df["guid"])
-        extra = set(df["guid"]) - set(t["guid"])
+        missing = set(t["guid"]) - set(df["guid"]) if len(t) else set()
+        extra = set(df["guid"]) - set(t["guid"]) if len(t) else set()
         if missing:
             errors.append(f"{len(missing)} template guids are absent, e.g. {sorted(missing)[:3]}")
         if extra:
             errors.append(f"{len(extra)} guids are not in the template, e.g. {sorted(extra)[:3]}")
-        if not missing and not extra:
+        if len(t) and not missing and not extra:
             # Same set of guids. Order is a separate question: a scorer that
             # joins by guid does not care, but one that matches by position
             # would score a reordered file near zero without raising anything,

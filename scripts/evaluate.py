@@ -23,6 +23,10 @@ def main() -> int:
     ap.add_argument("--delta-weight", type=float, default=0.6)
     ap.add_argument("--actives-weight", type=float, default=0.4)
     ap.add_argument("--splits", type=int, default=5)
+    ap.add_argument("--no-rank-targets", action="store_true",
+                    help="disable the rank-Gaussian target transform")
+    ap.add_argument("--delta-objective", default="huber",
+                    help="objective for the pairwise delta heads")
     ap.add_argument("--out", default=None)
     args = ap.parse_args()
 
@@ -40,7 +44,10 @@ def main() -> int:
     print(f"constant kappa floor   {score(y, const, r_hi='fold')}")
 
     t0 = time.time()
-    s, oof = cv_score(X, y, df["cluster"].to_numpy(), lambda: IresModel(args.delta_weight, args.actives_weight),
+    s, oof = cv_score(X, y, df["cluster"].to_numpy(), lambda: IresModel(
+                          args.delta_weight, args.actives_weight,
+                          rank_targets=not args.no_rank_targets,
+                          delta_objective=args.delta_objective),
                       n_splits=args.splits)
     print(f"grouped CV (dw={args.delta_weight}, aw={args.actives_weight})  {s}   [{time.time()-t0:.0f}s]")
     for k, v in s.detail.items():

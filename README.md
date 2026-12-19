@@ -13,6 +13,13 @@ python scripts/validate_submission.py submission_Team.csv --template <benchmark>
 python scripts/score_submission.py submission_Team.csv <truth>.tsv        # when labels exist
 ```
 
+`--template` is required, because completeness against the benchmark file is the
+only check that catches a dropped row; `--skip-template-check` exists for partial
+files and must never be used on the file we submit. Note the template the
+organizers ship is a blank placeholder -- 271 rows of commas, no guids and no
+sequences -- so it cannot serve as the cross-check; pass the real benchmark CSV.
+A template carrying no guids is refused rather than silently skipped.
+
 `validate_submission.py` refuses a file the scorer would mishandle: wrong or
 reordered columns, missing, extra, duplicated or reordered guids, altered
 sequences, and any prediction that is empty, non-numeric, non-positive or
@@ -20,7 +27,11 @@ infinite. The reordering check matters: joined **by position**, a correctly
 shaped and correctly columned but differently sorted file scores **2.65/75**
 where the same file joined **by guid** scores the same as the original. Nothing
 raises an error in that case, so it is checked rather than assumed. Every join
-in `score_submission.py` is on `guid`, and a non-positive ratio becomes NaN and
+in `score_submission.py` is on `guid`; a guid on one side only is a hard error in
+both directions; a missing or non-positive *prediction* is a hard error too,
+because `score()` masks non-finite rows -- right for a missing measurement (88
+training rows have no hepa) and wrong for a missing prediction, where it would
+quietly shrink the denominator and hide the bug. A non-positive ratio becomes NaN and
 is dropped from that cell type rather than `-inf`, which would poison every mean
 it enters.
 
@@ -97,6 +108,15 @@ the benchmark's actives are tighter around kappa than the training actives.
 Scoring a local fold with the leaflet constants therefore reports a flat 0 on S3
 and measures nothing, so `scoring.score(..., r_hi="fold")` recomputes it on the
 fold. This also means our S3 estimate is pessimistic rather than hopeless.
+
+*Which mode to quote.* `fold` is for tuning only, because it is the only mode in
+which S3 responds to a change at all. Any number reported outside this repo --
+in the write-up, in the presentation, to the organizers -- is the `leaflet` mode,
+computed with their constants. The two are not interchangeable: on identical
+predictions with a myotube RMSE of 0.52, leaflet gives 0.00/5 and fold gives
+1.32/5. On our current model the gap is about 1.2 points of total, essentially
+all of it S3. `score_submission.py` prints the leaflet line first for this
+reason, with the fold line underneath and labelled.
 
 **Calibration must not pay for S3 out of S4.** A raw regressor is fitted on a
 mostly-inactive population, so on actives it predicts far too low and too spread
