@@ -176,3 +176,82 @@ def test_calibration_round_trips_through_the_artefact(artefact):
     calibrated = apply_calibration(log2, art["centers"], art["lambda"])
     for cell in CELLS:
         assert np.isfinite(calibrated[cell]).all()
+
+
+# --- bonus task: the single-cell-type specialist ------------------------------
+#
+# The bonus rule is about the *training set*: only the specified cell type's
+# MPRA data may go into it. That is not something a reviewer can see in a CSV,
+# so it has to be a property of the code, and these tests are what hold it.
+
+@pytest.fixture(scope="module")
+def bonus_artefact(tmp_path_factory) -> Path:
+    """Freeze a hepa-only specialist the way `train.py --only-cell hepa` does."""
+    from ires.calibrate import fit_single_cell_calibration
+
+    cells = ("hepa",)
+    df = _fake_training_frame()
+    y = {c: df[f"log2_{c}"].to_numpy(float) for c in cells}
+    X = featurize(df["sequence"])
+    factory = build("gbm", cells=cells)
+    oof = oof_predictions(X, y, df["cluster"].to_numpy(), factory, n_splits=3, cells=cells)
+    centers, lam = fit_single_cell_calibration(oof, y, "hepa")
+    model = factory().fit(X, y)
+
+    path = tmp_path_factory.mktemp("bonus") / "bonus_hepa.pkl"
+    with path.open("wb") as fh:
+        pickle.dump({"model": model, "centers": centers, "lambda": lam,
+                     "seed": SEED, "model_name": "gbm", "cells": list(cells),
+                     "only_cell": "hepa", "feature_names": list(X.columns)}, fh)
+    return path
+
+
+def test_specialist_never_sees_another_cell_types_labels():
+    """The bonus rule, as a test: fitting must not touch mtubes or tcell, even
+    when they are handed over. A dict with only `hepa` in it is the proof --
+    anything reading another cell type raises KeyError here."""
+    df = _fake_training_frame()
+    X = featurize(df["sequence"])
+    model = build("gbm", cells=("hepa",))().fit(
+        X, {"hepa": df["log2_hepa"].to_numpy(float)})
+    assert set(model.cell_models_) == {"hepa"}
+    assert model.delta_models_ == {}, "a delta head reads a second cell type"
+    assert set(model.predict(X)) == {"hepa"}
+
+
+def test_specialist_submission_is_valid_and_constant_outside_its_column(
+        bonus_artefact, template, tmp_path):
+    """The file still has three columns, so the validator accepts it, but the
+    two it did not predict are a visible constant rather than a quiet guess."""
+    out = tmp_path / "submission_bonus.csv"
+    run = subprocess.run(
+        [sys.executable, str(REPO / "scripts" / "predict.py"),
+         "--model", str(bonus_artefact), "--template", str(template), "--out", str(out)],
+        cwd=REPO, capture_output=True, text=True,
+    )
+    assert run.returncode == 0, f"predict.py failed:\n{run.stdout}\n{run.stderr}"
+
+    sub = pd.read_csv(out)
+    assert list(sub.columns) == list(SUBMISSION_COLS)
+    assert sub["rel_hepa"].nunique() > 1, "the predicted column is constant"
+    for cell in ("mtubes", "tcell"):
+        assert sub[f"rel_{cell}"].nunique() == 1, f"rel_{cell} should be the kappa filler"
+
+    check = subprocess.run(
+        [sys.executable, str(REPO / "scripts" / "validate_submission.py"),
+         str(out), "--template", str(template)],
+        cwd=REPO, capture_output=True, text=True,
+    )
+    assert check.returncode == 0, f"validator rejected it:\n{check.stdout}\n{check.stderr}"
+
+
+def test_single_cell_score_is_out_of_18_not_75():
+    """Reporting a specialist as x/75 would understate it fourfold, and S4 has
+    no pair to be computed from."""
+    from ires.scoring import score
+
+    y = {"hepa": np.array([-1.0, 0.5, 1.0, 2.0, 1.5, -0.3])}
+    p = {"hepa": np.array([-0.8, 0.4, 1.2, 1.9, 1.4, -0.1])}
+    s = score(y, p, cells=("hepa",))
+    assert s.max_total == 18
+    assert not s.s4_scored and s.s4 == 0.0

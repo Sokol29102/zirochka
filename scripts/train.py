@@ -18,7 +18,8 @@ from pathlib import Path
 
 
 
-from ires.calibrate import apply_calibration, fit_calibration
+from ires.calibrate import (apply_calibration, fit_calibration,
+                            fit_single_cell_calibration)
 from ires.cv import oof_predictions
 from ires.data import CELLS, load_train
 from ires.features import frame_for_model
@@ -34,22 +35,32 @@ def main() -> int:
     ap.add_argument("--out", default=None,
                     help="write a frozen model here (default: score only)")
     ap.add_argument("--splits", type=int, default=5)
+    ap.add_argument("--only-cell", choices=CELLS, default=None,
+                    help="bonus task: freeze a specialist for one cell type. Only "
+                         "that cell type's labels are used for training.")
     args = ap.parse_args()
 
     set_global_seed()
+    cells = (args.only_cell,) if args.only_cell else CELLS
     df = load_train(args.train)
-    y = {c: df[f"log2_{c}"].astype(float).to_numpy() for c in CELLS}
+    y = {c: df[f"log2_{c}"].astype(float).to_numpy() for c in cells}
     X = frame_for_model(df, args.model)
-    factory = build(args.model)
+    factory = build(args.model, cells=cells) if args.only_cell and args.model == "gbm" \
+        else build(args.model)
 
     t0 = time.time()
-    oof = oof_predictions(X, y, df["cluster"].to_numpy(), factory, args.splits)
-    centers, lam = fit_calibration(oof, y)
-    print(f"model={args.model}  seed={SEED}  folds={args.splits}")
+    oof = oof_predictions(X, y, df["cluster"].to_numpy(), factory, args.splits, cells=cells)
+    if args.only_cell:
+        centers, lam = fit_single_cell_calibration(oof, y, args.only_cell)
+    else:
+        centers, lam = fit_calibration(oof, y)
+    print(f"model={args.model}  seed={SEED}  folds={args.splits}"
+          + (f"  BONUS: {args.only_cell} only" if args.only_cell else ""))
     print(f"calibration: lambda={lam}, centers=" +
-          ", ".join(f"{c}={centers[c]:.3f}" for c in CELLS))
-    print("grouped CV, raw        ", score(y, oof))
-    print("grouped CV, calibrated ", score(y, apply_calibration(oof, centers, lam)))
+          ", ".join(f"{c}={centers[c]:.3f}" for c in cells))
+    print("grouped CV, raw        ", score(y, oof, cells=cells))
+    print("grouped CV, calibrated ",
+          score(y, apply_calibration(oof, centers, lam, cells), cells=cells))
     print(f"[{time.time() - t0:.0f}s]")
 
     if args.out:
@@ -59,6 +70,7 @@ def main() -> int:
         with out.open("wb") as fh:
             pickle.dump({"model": model, "centers": centers, "lambda": lam,
                          "seed": SEED, "model_name": args.model,
+                         "cells": list(cells), "only_cell": args.only_cell,
                          "feature_names": list(X.columns)}, fh)
         print(f"wrote {out} ({time.time() - t0:.0f}s total)")
     return 0

@@ -20,7 +20,8 @@ import time
 
 import numpy as np
 
-from ires.calibrate import apply_calibration, fit_calibration
+from ires.calibrate import (apply_calibration, fit_calibration,
+                            fit_single_cell_calibration)
 from ires.cv import cv_report
 from ires.data import CELLS, load_train
 from ires.features import frame_for_model
@@ -38,6 +39,9 @@ def main() -> int:
     ap.add_argument("--actives-weight", type=float, default=None,
                     help="gbm only; default is the configured 0.4")
     ap.add_argument("--splits", type=int, default=5)
+    ap.add_argument("--only-cell", choices=CELLS, default=None,
+                    help="bonus task: fit and score one cell type only (18 points, "
+                         "no S4). The other cell types' labels never reach the model.")
     ap.add_argument("--out", default=None, help="write the OOF predictions here (.npz)")
     args = ap.parse_args()
 
@@ -46,8 +50,9 @@ def main() -> int:
         ap.error("--delta-weight and --actives-weight apply to --model gbm only")
 
     seed = set_global_seed()
+    cells = (args.only_cell,) if args.only_cell else CELLS
     df = load_train(args.train)
-    y = {c: df[f"log2_{c}"].astype(float).to_numpy() for c in CELLS}
+    y = {c: df[f"log2_{c}"].astype(float).to_numpy() for c in cells}
 
     t0 = time.time()
     X = frame_for_model(df, args.model)
@@ -58,16 +63,21 @@ def main() -> int:
     overrides = {k: v for k, v in (("delta_weight", args.delta_weight),
                                    ("actives_weight", args.actives_weight))
                  if v is not None}
+    if args.only_cell and args.model == "gbm":
+        overrides["cells"] = cells
     factory = build(args.model, **overrides)
     if overrides:
         print("overrides: " + ", ".join(f"{k}={v}" for k, v in overrides.items()))
+    if args.only_cell:
+        print(f"BONUS MODE: {args.only_cell} only, 18 points on offer, S4 not scored")
 
     n = len(df)
-    const = {c: np.full(n, LEAFLET_KAPPA[c]) for c in CELLS}
-    print(f"constant kappa floor   {score(y, const, r_hi='fold')}")
+    const = {c: np.full(n, LEAFLET_KAPPA[c]) for c in cells}
+    print(f"constant kappa floor   {score(y, const, r_hi='fold', cells=cells)}")
 
     t0 = time.time()
-    rep, oof, _ = cv_report(X, y, df["cluster"].to_numpy(), factory, n_splits=args.splits)
+    rep, oof, _ = cv_report(X, y, df["cluster"].to_numpy(), factory,
+                            n_splits=args.splits, cells=cells)
     print(f"grouped CV   [{time.time() - t0:.0f}s]")
     print(rep)
 
@@ -77,15 +87,18 @@ def main() -> int:
     # thing. Lambda is fitted on this same OOF, so this is mildly optimistic --
     # it is a one-parameter fit over 11 grid points, and the per-cell variant
     # buys +0.00, so there is little left here to overfit with.
-    centers, lam = fit_calibration(oof, y)
-    cal = score(y, apply_calibration(oof, centers, lam), r_hi="fold")
+    if args.only_cell:
+        centers, lam = fit_single_cell_calibration(oof, y, args.only_cell)
+    else:
+        centers, lam = fit_calibration(oof, y)
+    cal = score(y, apply_calibration(oof, centers, lam, cells), r_hi="fold", cells=cells)
     print(f"calibrated (as submitted)  {cal}   lambda={lam}")
 
     for k, v in rep.pooled.detail.items():
         print("   ", k, json.dumps({kk: round(vv, 4) for kk, vv in v.items()}))
 
     if args.out:
-        np.savez(args.out, seed=seed, **{f"oof_{c}": oof[c] for c in CELLS})
+        np.savez(args.out, seed=seed, **{f"oof_{c}": oof[c] for c in cells})
         print(f"wrote {args.out}")
     return 0
 
