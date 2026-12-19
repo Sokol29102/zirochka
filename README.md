@@ -91,7 +91,8 @@ Grouped 5-fold `GroupKFold` on `cluster`, scored with our reimplementation of
 | **`gbm`, calibrated — submission model** | 12.97 | 6.21 | 1.19 | 15.64 | **36.02** |
 | `gbm`, before calibration | 12.97 | 6.21 | 0.00 | 15.64 | 34.82 |
 | `cnn`, calibrated | 9.94 | 2.75 | 0.25 | 11.66 | 24.60 |
-| `ridge` (NT-500M embeddings) | 8.81 | 2.79 | 0.00 | 10.06 | 21.66 |
+| `ridge` (NT-500M frozen embeddings) | 8.81 | 2.79 | 0.00 | 10.06 | 21.66 |
+| NT-500M fine-tuned end to end, sequence only | 9.12 | 2.29 | 0.00 | 11.31 | 22.72 |
 | constant `kappa` — the leaflet's floor | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 |
 
 Out-of-fold validation on training data, not a benchmark result.
@@ -224,12 +225,23 @@ to the metagenomic screening the task actually asks for.
   dropping them outright is worse (+0.22).
 - **S2 is where the headroom is** (6.21 of 18). Spearman among actives is 0.08 / 0.21 /
   0.43: within the active set the model barely ranks.
-- **Sequence models do not help.** Both the CNN and NT-500M embeddings lose by ~12
-  points, and concatenating the embeddings to the tabular features makes things *worse*
-  (33.08 → 32.02). A rank-level blend buys at most +0.26, inside seed noise. 1686 rows
-  over 1522 independent clusters is far too little, and the dominant predictor is not
-  in the sequence. Both are kept in `ires/models/` so the result stays reproducible
+- **Sequence models do not help, and we tested that properly.** The CNN and frozen
+  NT-500M embeddings both lose by ~12 points, and concatenating the embeddings to the
+  tabular features makes things *worse* (33.08 → 32.02); a rank-level blend buys at most
+  +0.26, inside seed noise. The strongest version of the objection — that a frozen
+  encoder is the wrong test — was then checked directly: a full end-to-end fine-tune of
+  NT-500M (3 epochs, grouped 5-fold, backbone lr 1e-5) **with no length input at all**
+  scores **22.72**, against **24.95** for the 106 handcrafted features with length
+  likewise removed. A 500M-parameter genomic foundation model, fully fine-tuned, extracts
+  slightly *less* from the sequence than the handcrafted features do. 1686 rows over 1522
+  independent clusters is simply too little, and the dominant predictor is not in the
+  sequence. The two baselines are kept in `ires/models/` so this stays reproducible
   instead of becoming folklore.
+
+  One detail worth keeping, though: that fine-tune earns **11.31 of 21 on block 4** from
+  sequence alone. The sequence carries real information about how cell types *differ*,
+  even while it says little about absolute activity (hepa S1 only 1.97/7). If there is
+  headroom anywhere in a sequence model, it is in S4, not S1-S3.
 - **Taxonomy is inferred, not sourced**, per the organizers, so it is not used — and it
   will not be present on the benchmark.
 - **The extension RNA-seq is one study per cell type**, so cell type and study are
