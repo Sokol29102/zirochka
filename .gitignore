@@ -36,3 +36,7 @@ env/
 
 # Run logs from background jobs: reproducible, and noise in a shared branch.
 logs/
+
+# Third-party supplementary data (GSE178718): public, but not ours to vendor.
+# scripts/external.py downloads it on demand.
+data/external/
