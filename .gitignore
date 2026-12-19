@@ -33,3 +33,6 @@ dist/
 env/
 .pytest_cache/
 .DS_Store
+
+# Run logs from background jobs: reproducible, and noise in a shared branch.
+logs/

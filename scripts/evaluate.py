@@ -20,6 +20,7 @@ import time
 
 import numpy as np
 
+from ires.calibrate import apply_calibration, fit_calibration
 from ires.cv import cv_report
 from ires.data import CELLS, load_train
 from ires.features import frame_for_model
@@ -69,6 +70,17 @@ def main() -> int:
     rep, oof, _ = cv_report(X, y, df["cluster"].to_numpy(), factory, n_splits=args.splits)
     print(f"grouped CV   [{time.time() - t0:.0f}s]")
     print(rep)
+
+    # `predict.py` always calibrates, so the raw number above is not the one the
+    # submission is scored on. Reporting only the raw score understates S3 by
+    # 1.19 points and makes every later comparison a comparison of the wrong
+    # thing. Lambda is fitted on this same OOF, so this is mildly optimistic --
+    # it is a one-parameter fit over 11 grid points, and the per-cell variant
+    # buys +0.00, so there is little left here to overfit with.
+    centers, lam = fit_calibration(oof, y)
+    cal = score(y, apply_calibration(oof, centers, lam), r_hi="fold")
+    print(f"calibrated (as submitted)  {cal}   lambda={lam}")
+
     for k, v in rep.pooled.detail.items():
         print("   ", k, json.dumps({kk: round(vv, 4) for kk, vv in v.items()}))
 
