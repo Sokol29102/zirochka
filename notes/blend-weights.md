@@ -190,5 +190,6 @@ reconciliation share gives 37.721 / 37.776 / 37.800 / 37.799 / 37.771 / 37.621 a
 knob's current 0.30 and simply sharing the global 0.35 differ by 0.001 -- the
 three-partition totals are identical to two decimals either way. It buys 0.08
 over giving hepa no reconciliation at all. That is a parameter the submission
-could drop without losing anything measurable; it belongs to the hepa branch, so
-this is a note, not a change.
+could drop without losing anything measurable. The hepa branch reached the same
+conclusion independently and removed it in `865ed93`, so the reference row here
+is now a plain shared `w_d` 0.35, `w_a` 0.2, `w_h` 0.30, lambda 0.25.
