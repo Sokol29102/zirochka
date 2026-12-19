@@ -40,6 +40,7 @@ Every script also takes explicit paths and runs from any directory:
 python scripts/train.py   /any/path/train.tsv --out models/final.pkl
 python scripts/predict.py --model models/final.pkl --template <benchmark>.csv --out submission_zirochka.csv
 python scripts/validate_submission.py submission_zirochka.csv --template <benchmark>.csv
+python scripts/score.py   submission_zirochka.csv --truth <labelled>.csv
 ```
 
 The seed is fixed in `ires/seed.py` (20261220) and set at the top of every entry point.
@@ -52,7 +53,7 @@ The seed is fixed in `ires/seed.py` (20261220) and set at the top of every entry
 ├── ires/                    # the library — import ires.*, no sys.path games
 │   ├── data.py              # loading, CELLS, FORBIDDEN_FEATURES
 │   ├── features.py          # featurize(sequences) -> DataFrame
-│   ├── scoring.py           # the four leaflet blocks
+│   ├── scoring.py           # the four leaflet blocks, any cell types, files or arrays
 │   ├── cv.py                # GroupKFold on `cluster`
 │   ├── calibrate.py         # post-hoc calibration for S3
 │   ├── cli.py               # console-script shims
@@ -63,6 +64,7 @@ The seed is fixed in `ires/seed.py` (20261220) and set at the top of every entry
 │       └── ridge.py         # ridge on NT embeddings        <- negative result
 ├── scripts/                 # thin CLIs over the library
 │   ├── train.py             # train.py <train.tsv> --model {gbm,cnn,ridge}
+│   ├── score.py             # score any submission CSV against any labelled file
 │   ├── predict.py           # the deliverable inference script
 │   ├── evaluate.py
 │   └── validate_submission.py
@@ -114,6 +116,38 @@ frozen submission.
    heads are worth +1.6 total, because S2 is scored on true actives alone and a
    regressor fitted on a 12 %-active population barely ranks inside that minority.
 3. **Calibration** (`ires/calibrate.py`) — see trap 2.
+
+## Scoring
+
+`ires/scoring.py` is the leaflet reimplemented, and it is deliberately the one
+piece that imports no model code — it can be lifted out of this repository and
+pointed at anyone's predictions. Four jobs use it, so it takes all four shapes:
+
+```python
+from ires.scoring import score, score_frame, score_submission
+
+score(y_true, y_pred)                        # dicts of log2, grouped CV
+score(y_true, y_pred, cells=("hepa",))       # bonus specialist: S4 dropped, max 18
+score_frame(truth_df, pred_df)               # DataFrames of ratios, joined on guid
+score_submission("submission.csv", "truth.tsv")   # the files themselves
+```
+
+```bash
+python scripts/score.py submission_zirochka.csv --truth data/train.tsv
+python scripts/score.py sub.csv --truth truth.csv --cells hepa --json breakdown.json
+```
+
+Three things it refuses to get wrong:
+
+- **Rows join on `guid`, never on position.** A submission sorted differently
+  from the truth has the right shape and the right columns and would score like
+  noise. On our own data, positional matching scores **0.60** where the join
+  scores **61.51**.
+- **A subset shrinks the maximum.** The bonus model is scored on the same metrics
+  minus block 4, so `cells=("hepa",)` reports `x/18`, not `x/75`.
+- **A non-positive ratio becomes NaN, not `-inf`.** The scorer rejects such a row;
+  as `-inf` it would poison every mean it entered and the block would return a
+  number instead of excluding the row.
 
 ## Four traps in the data
 
@@ -207,7 +241,7 @@ to the metagenomic screening the task actually asks for.
 
 ## Tests
 
-`make test` — 19 tests, no organizers' data and no network, a few seconds.
+`make test` — 27 tests, no organizers' data and no network, a few seconds.
 
 `tests/test_scoring.py` guards the scoring invariants: the constant baseline must
 score exactly 0, a perfect prediction exactly 75, a shared positive rescaling must
