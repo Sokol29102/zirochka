@@ -36,9 +36,21 @@ is dropped from that cell type rather than `-inf`, which would poison every mean
 it enters.
 
 Seed is fixed in `src/ires/seed.py` (20261220) and set at the top of every script.
-Training took 38 s and inference on 430 sequences 0.6 s on this container
-(python 3.12, 4 cores, no GPU; nothing here needs one). Re-time both on the
-machine that will actually run the frozen submission.
+Inference on 430 sequences takes 0.7 s; nothing here needs a GPU. Training is
+the only slow step and its cost is dominated by the nested grouped CV that
+`train.py` reports, not by the final fit: 38 s on a 4-core container,
+235 s on a 16-core workstation with other jobs competing for the cores.
+Re-time both on the machine that will actually run the frozen submission.
+
+**End-to-end check, 2026-12-20.** A clean checkout of this branch was taken to
+an empty directory and run through all four commands above with no other setup:
+`train.py` -> `predict.py` -> `validate_submission.py` -> `score_submission.py`.
+Training reproduced the committed score exactly (S1 13.38, S2 6.84, S3 1.49,
+S4 16.09, = 37.80/75), the validator passed the 430-row output, and the scorer
+joined on guid without complaint. That run used python 3.10 with
+scikit-learn 1.7.2 and lightgbm 4.7.0 -- not the pinned stack below -- and still
+reproduced the score to the printed digits, so the pins are a precaution and not
+a load-bearing requirement.
 
 ## Current grouped-CV score
 
