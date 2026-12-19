@@ -66,10 +66,12 @@ The seed is fixed in `ires/seed.py` (20261220) and set at the top of every entry
 │       └── ridge.py         # ridge on NT embeddings        <- negative result
 ├── scripts/                 # thin CLIs over the library
 │   ├── train.py             # train.py <train.tsv> --model {gbm,cnn,ridge} [--out]
+│   ├── blend.py             # compare and blend OOF predictions from oof/
 │   ├── score.py             # score any submission CSV against any labelled file
 │   ├── predict.py           # the deliverable inference script
 │   ├── evaluate.py          # same CV, every model, with the raw metrics — work here
 │   └── validate_submission.py
+├── oof/                     # one .npz per model — the team protocol
 ├── notebooks/01_eda.ipynb   # recomputes in one run (Run All)
 ├── tests/
 └── data/README.md           # where to put the organizers' files
@@ -147,6 +149,36 @@ CV number estimates models fitted on 4/5 of the data, and the artefact saw all o
 
 Both take the model's input frame from `ires.features.frame_for_model`, so a model is
 never scored on an input its author did not expect.
+
+### Comparing and blending three people's work
+
+`GroupKFold` on `cluster` has no random state, so the folds are identical for everyone
+on every machine. One person's OOF array is therefore directly comparable with — and
+blendable against — another's. That is the whole team protocol: share neither code nor
+ported ideas, just a 40 KB file each.
+
+```bash
+python scripts/evaluate.py data/WinOmicsHack_YP_IRES_train.tsv --model mine --out oof/mine.npz
+python scripts/blend.py   data/WinOmicsHack_YP_IRES_train.tsv
+```
+
+`blend.py` prints three things: each model alone by block, the **error correlation**,
+and the best weighting of each pair.
+
+Read the error correlation first. It answers not "is my model better?" but the question
+that decides whether a direction deserves another hour: **does my model add anything to
+the best one?** Two models that fail on the same rows cannot help each other however
+good either is; a weaker model with uncorrelated errors usually can.
+
+Blending happens in log2 space after centring each model per cell type. Centring is a
+shift, so S1, S2 and S4 are untouched by it while the scales are made comparable. A rank
+blend would do the same but throw away the magnitude S3 is scored on; `--mode rank`
+exists to check that rather than trust it (on `gbm` it costs 1.03 on S4 and 0.15 on S3).
+
+The weight grid is deliberately coarse — `1.0, 0.9, 0.8, 0.7, 0.5`. Weights are chosen
+on the same OOF the blend is then scored on, so a fine grid would mostly fit noise: the
+fold-to-fold spread is 0.71 points, and a published rank blend of these models was
+worth +0.26.
 
 ### How to read a CV number
 
@@ -338,7 +370,7 @@ to the metagenomic screening the task actually asks for.
 
 ## Tests
 
-`make test` — 43 tests, no organizers' data and no network, a few seconds.
+`make test` — 49 tests, no organizers' data and no network, a few seconds.
 
 `tests/test_scoring.py` guards the scoring invariants: the constant baseline must
 score exactly 0, a perfect prediction exactly 75, a shared positive rescaling must
@@ -355,6 +387,10 @@ a flag that cannot fire is not a flag.
 `tests/test_inference_roundtrip.py` drives train → freeze → predict → validate on
 synthetic data, because that chain is what runs once, under time pressure, on an
 unseen benchmark. It also checks that the validator actually rejects a zero ratio.
+
+`tests/test_blend.py` guards the assumption blending rests on: centring per cell type is
+free -- it is a shift, so S1, S2 and S4 cannot move. If that stopped holding, every blend
+number would quietly become a comparison between differently scaled things.
 
 `tests/test_model_discovery.py` guards discovery by filename: the builtins resolve
 without a directory scan, a file dropped into the package is built fresh per fold,
@@ -423,4 +459,16 @@ need neither. The three ways to wire a model up wrongly each raise an error nami
 fix. Verified end to end: a file holding ridge on the existing features scored
 21.00/75 with no registry edit at all.
 
-Test suite: 35 → 43.
+**One protocol for three directions at once** (`scripts/blend.py`, `oof/`,
+`tests/test_blend.py`). Three people on different directions had no way to compare
+results but to quote numbers at each other. The folds being deterministic, one person's
+OOF array is already comparable with another's -- all that was missing was somewhere to
+put them and something to read them. `blend.py` prints each model by block, the error
+correlation, and the best weighting of each pair. The error correlation is the one that
+matters: it answers not "is my model better?" but "does my direction add anything?",
+which is what decides whether it deserves another hour. Blending is in log2 after
+centring per cell type, because centring cannot move S1, S2 or S4; `--mode rank` exists
+to check that choice -- on `gbm` ranks cost 1.03 on S4. The weight grid is coarse on
+purpose: weights are chosen on the same OOF the blend is then scored on.
+
+Test suite: 35 → 49.
