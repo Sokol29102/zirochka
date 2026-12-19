@@ -284,3 +284,14 @@ positive number. So we shift per cell type and shrink by one common lambda:
   its motifs are pyrimidine tracts and we already measure those better. See
   `notes/rbp-motifs.md`.
 - A reporter benchmark does not establish efficacy in a therapeutic circular RNA.
+
+### Measured and rejected
+
+- `notes/positional-kmers.md` -- k-mers counted in the start-codon windows
+  (-50 and -200..-50) that Gritsenko 2017 points at. Four blocks, three
+  partitions each: all zero or negative, and a window further upstream scores
+  the same, so the windowing itself does nothing.
+- `notes/reliability-ceiling.md` -- how much of the 75 points the assay's own
+  noise allows. S2 ceiling 17.56/18 on the organizers' R_lo, 15.22/18 on a
+  pessimistic estimate from homology clusters, against 6.88/18 achieved:
+  measurement noise is not the binding constraint.

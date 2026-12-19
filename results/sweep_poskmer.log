@@ -1,0 +1,32 @@
+1686 rows; lanes: base=107, +comp=132, +p3=235, +p4w=363, +p4w_top=122; p4w_top=15
+
+  base       part=None total 37.799  S2  6.84 S3  1.49  rho_active mtubes=+0.190 tcell=+0.407 hepa=+0.543  [130s]
+  base       part=101  total 37.773  S2  7.07 S3  1.48  rho_active mtubes=+0.228 tcell=+0.403 hepa=+0.548  [129s]
+  base       part=202  total 37.261  S2  6.71 S3  1.39  rho_active mtubes=+0.208 tcell=+0.366 hepa=+0.545  [127s]
+= base       total 37.611 +- 0.304  rho_active mean mtubes=+0.209 tcell=+0.392 hepa=+0.545
+
+  +comp      part=None total 37.980  S2  6.93 S3  1.60  rho_active mtubes=+0.205 tcell=+0.399 hepa=+0.551  [132s]
+  +comp      part=101  total 37.619  S2  6.94 S3  1.43  rho_active mtubes=+0.207 tcell=+0.405 hepa=+0.544  [142s]
+  +comp      part=202  total 37.125  S2  6.64 S3  1.41  rho_active mtubes=+0.185 tcell=+0.374 hepa=+0.548  [170s]
+= +comp      total 37.575 +- 0.429  rho_active mean mtubes=+0.199 tcell=+0.392 hepa=+0.548
+
+  +p3        part=None total 37.686  S2  6.75 S3  1.52  rho_active mtubes=+0.177 tcell=+0.402 hepa=+0.544  [188s]
+  +p3        part=101  total 37.489  S2  6.91 S3  1.46  rho_active mtubes=+0.202 tcell=+0.393 hepa=+0.556  [182s]
+  +p3        part=202  total 36.893  S2  6.64 S3  1.37  rho_active mtubes=+0.200 tcell=+0.358 hepa=+0.548  [176s]
+= +p3        total 37.356 +- 0.413  rho_active mean mtubes=+0.193 tcell=+0.385 hepa=+0.550
+
+  +p4w       part=None total 37.902  S2  6.99 S3  1.55  rho_active mtubes=+0.194 tcell=+0.419 hepa=+0.552  [222s]
+  +p4w       part=101  total 37.506  S2  6.87 S3  1.49  rho_active mtubes=+0.201 tcell=+0.391 hepa=+0.552  [226s]
+  +p4w       part=202  total 37.261  S2  6.71 S3  1.52  rho_active mtubes=+0.174 tcell=+0.382 hepa=+0.563  [228s]
+= +p4w       total 37.556 +- 0.324  rho_active mean mtubes=+0.190 tcell=+0.397 hepa=+0.556
+
+  +p4w_top   part=None total 37.730  S2  6.76 S3  1.48  rho_active mtubes=+0.178 tcell=+0.397 hepa=+0.552  [161s]
+  +p4w_top   part=101  total 37.890  S2  7.04 S3  1.49  rho_active mtubes=+0.225 tcell=+0.402 hepa=+0.547  [157s]
+  +p4w_top   part=202  total 36.973  S2  6.69 S3  1.40  rho_active mtubes=+0.196 tcell=+0.373 hepa=+0.546  [155s]
+= +p4w_top   total 37.531 +- 0.490  rho_active mean mtubes=+0.200 tcell=+0.391 hepa=+0.548
+
+paired differences against base, per partition:
+  +comp      total [ 0.181 -0.154 -0.135] mean -0.036   d_rho_active mtubes=-0.009 tcell=+0.001 hepa=+0.002
+  +p3        total [-0.113 -0.284 -0.368] mean -0.255   d_rho_active mtubes=-0.015 tcell=-0.007 hepa=+0.004
+  +p4w       total [ 1.032e-01 -2.669e-01  2.627e-05] mean -0.055   d_rho_active mtubes=-0.019 tcell=+0.005 hepa=+0.011
+  +p4w_top   total [-0.069  0.117 -0.288] mean -0.080   d_rho_active mtubes=-0.009 tcell=-0.001 hepa=+0.003

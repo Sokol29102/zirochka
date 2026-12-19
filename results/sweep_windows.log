@@ -1,0 +1,32 @@
+lanes: base=107, +w200_50=363, +w400_200=363, +w50=363, +wall=363
+
+  base         part=None total 37.799  rho_active mtubes=+0.190 tcell=+0.407 hepa=+0.543  [156s]
+  base         part=101  total 37.773  rho_active mtubes=+0.228 tcell=+0.403 hepa=+0.548  [150s]
+  base         part=202  total 37.261  rho_active mtubes=+0.208 tcell=+0.366 hepa=+0.545  [146s]
+= base         total 37.611  rho_active mean mtubes=+0.209 tcell=+0.392 hepa=+0.545
+
+  +w200_50     part=None total 37.902  rho_active mtubes=+0.194 tcell=+0.419 hepa=+0.552  [223s]
+  +w200_50     part=101  total 37.506  rho_active mtubes=+0.201 tcell=+0.391 hepa=+0.552  [223s]
+  +w200_50     part=202  total 37.261  rho_active mtubes=+0.174 tcell=+0.382 hepa=+0.563  [227s]
+= +w200_50     total 37.556  rho_active mean mtubes=+0.190 tcell=+0.397 hepa=+0.556
+
+  +w400_200    part=None total 37.964  rho_active mtubes=+0.190 tcell=+0.412 hepa=+0.546  [233s]
+  +w400_200    part=101  total 37.611  rho_active mtubes=+0.184 tcell=+0.384 hepa=+0.560  [241s]
+  +w400_200    part=202  total 37.222  rho_active mtubes=+0.192 tcell=+0.360 hepa=+0.553  [240s]
+= +w400_200    total 37.599  rho_active mean mtubes=+0.189 tcell=+0.385 hepa=+0.553
+
+  +w50         part=None total 38.011  rho_active mtubes=+0.203 tcell=+0.388 hepa=+0.544  [246s]
+  +w50         part=101  total 37.523  rho_active mtubes=+0.181 tcell=+0.387 hepa=+0.555  [224s]
+  +w50         part=202  total 37.133  rho_active mtubes=+0.201 tcell=+0.364 hepa=+0.557  [248s]
+= +w50         total 37.556  rho_active mean mtubes=+0.195 tcell=+0.379 hepa=+0.552
+
+  +wall        part=None total 37.566  rho_active mtubes=+0.159 tcell=+0.406 hepa=+0.543  [402s]
+  +wall        part=101  total 37.701  rho_active mtubes=+0.173 tcell=+0.439 hepa=+0.550  [377s]
+  +wall        part=202  total 36.833  rho_active mtubes=+0.140 tcell=+0.370 hepa=+0.552  [383s]
+= +wall        total 37.366  rho_active mean mtubes=+0.157 tcell=+0.405 hepa=+0.548
+
+paired differences against base, per partition:
+  +w200_50     total [ 1.032e-01 -2.669e-01  2.627e-05] mean -0.055   d_rho mtubes=-0.019 tcell=+0.005 hepa=+0.011
+  +w400_200    total [ 0.165 -0.162 -0.039] mean -0.012   d_rho mtubes=-0.020 tcell=-0.006 hepa=+0.008
+  +w50         total [ 0.212 -0.25  -0.128] mean -0.055   d_rho mtubes=-0.013 tcell=-0.012 hepa=+0.007
+  +wall        total [-0.233 -0.072 -0.428] mean -0.244   d_rho mtubes=-0.052 tcell=+0.013 hepa=+0.003
