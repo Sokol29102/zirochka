@@ -20,6 +20,7 @@ Drop `ires/models/<name>.py` into this package and end it with::
 
     MODEL = YourModel              # the class, not an instance
     NEEDS_SEQUENCES = True         # optional; omit for tabular features
+    NEEDS_STRUCTURE = True         # optional; adds the ViennaRNA columns
 
 Nothing here needs editing: `--model <name>` works on the next run. The three
 models above keep explicit branches in `build` because they carry measured
@@ -43,7 +44,7 @@ GBM_DELTA_WEIGHT = 0.6
 GBM_ACTIVES_WEIGHT = 0.4
 
 __all__ = ["BaseModel", "check_predictions", "build", "MODELS", "BUILTIN_MODELS",
-           "discovered_models", "needs_sequences"]
+           "discovered_models", "needs_sequences", "needs_structure"]
 
 #: Models with an explicit branch in `build`, for their defaults and lazy imports.
 BUILTIN_MODELS = ("gbm", "cnn", "ridge")
@@ -115,3 +116,14 @@ def needs_sequences(name: str) -> bool:
         return name in ("cnn", "ridge")
     module = importlib.import_module(f".{name}", __package__)
     return bool(getattr(module, "NEEDS_SEQUENCES", False))
+
+
+def needs_structure(name: str) -> bool:
+    """True for models that want `ires.structure` columns beside the tabular
+    ones. Declared with a module-level `NEEDS_STRUCTURE = True`; the default is
+    False, so no model acquires a ViennaRNA dependency by accident -- the
+    submission path must keep working on a machine without it."""
+    if name in BUILTIN_MODELS:
+        return False
+    module = importlib.import_module(f".{name}", __package__)
+    return bool(getattr(module, "NEEDS_STRUCTURE", False))

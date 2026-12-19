@@ -82,7 +82,11 @@ def make(name: str, seed: int, **kwargs):
     if name == "shared":
         from ires.models.shared import SharedActivesModel
         return lambda: SharedActivesModel(params=params, **kwargs)
-    raise ValueError(f"paired comparison supports gbm, pooled, shared; got {name!r}")
+    if name == "struct":
+        from ires.models.struct import StructModel
+        return lambda: StructModel(params=params, **kwargs)
+    raise ValueError("paired comparison supports gbm, pooled, shared, struct; "
+                     f"got {name!r}")
 
 
 def fold_scores(X, y, groups, factory, n_splits: int):
@@ -115,17 +119,21 @@ def main() -> int:
     set_global_seed()
     df = load_train(args.train)
     y = {c: df[f"log2_{c}"].astype(float).to_numpy() for c in CELLS}
-    X = frame_for_model(df, "gbm")
     groups = df["cluster"].to_numpy()
+    # Each side is handed the frame its own model declares. `struct` wants the
+    # ViennaRNA columns, and giving it gbm's frame would silently compare the
+    # two models on identical input, which is the one thing this run is for.
+    frames = {name: frame_for_model(df, name) for name in {args.a, args.b}}
 
     diffs: list[float] = []
     print(f"paired: {args.b} minus {args.a}, {args.splits} folds x {args.seeds} seed(s)\n")
     for i in range(args.seeds):
         seed = SEED + i
-        fa, pa = fold_scores(X, y, groups, make(args.a, seed), args.splits)
+        fa, pa = fold_scores(frames[args.a], y, groups, make(args.a, seed), args.splits)
         bkw = ({} if args.b_actives_weight is None
                else {"actives_weight": args.b_actives_weight})
-        fb, pb = fold_scores(X, y, groups, make(args.b, seed, **bkw), args.splits)
+        fb, pb = fold_scores(frames[args.b], y, groups,
+                             make(args.b, seed, **bkw), args.splits)
         d = [b - a for a, b in zip(fa, fb)]
         diffs.extend(d)
         print(f"seed {seed}   pooled {args.a} {pa.total:.2f} -> {args.b} {pb.total:.2f}"
