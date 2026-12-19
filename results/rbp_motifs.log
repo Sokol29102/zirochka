@@ -1,0 +1,17 @@
+{'base': 0, 'win200': 12, 'mot200': 31, 'full': 86}
+  base     part=None 38.275 [335s]
+  base     part=101  37.777 [326s]
+  base     part=202  37.259 [328s]
+= base     37.770 +- 0.508
+
+  win200   part=None 37.598 [540s]
+  win200   part=101  37.298 [579s]
+  win200   part=202  36.507 [599s]
+= win200   37.134 +- 0.564
+
+  mot200   part=None 37.755 [569s]
+  mot200   part=101  37.636 [646s]
+  mot200   part=202  37.032 [540s]
+= mot200   37.474 +- 0.388
+
+  full     part=None 38.135 [841s]

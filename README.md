@@ -276,4 +276,11 @@ positive number. So we shift per cell type and shrink by one common lambda:
   It does explain the hepa anomaly biologically — hnRNP A1, a repressor, is near
   absent in hepatocytes (17 CPM vs 452 myotubes, 1100 T cells) while PCBP2,
   PCBP1 and PTBP1 are all up — but that is a presentation argument, not a feature.
+  The non-constant form was measured and rejected: crossing it with RBP binding
+  motifs from ATtRACT, as expression-weighted aggregates and between-cell
+  contrasts, loses on every lane and every partition (-0.30 to -0.64, 12 of 12
+  paired comparisons negative). The cause is the recurring one — a PTBP1 motif
+  count is reproducible from the existing 107 features at oof rho 0.96, because
+  its motifs are pyrimidine tracts and we already measure those better. See
+  `notes/rbp-motifs.md`.
 - A reporter benchmark does not establish efficacy in a therapeutic circular RNA.

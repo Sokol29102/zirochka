@@ -1,0 +1,13 @@
+{'lean200': 3, 'win100': 6, 'win2x': 12, 'itaf10': 16, 'global': 37}
+  lean200  part=None 37.593 [528s]
+  lean200  part=101  37.567 [543s]
+  lean200  part=202  36.905 [560s]
+= lean200  37.355 +- 0.390
+
+  win100   part=None 37.496 [545s]
+  win100   part=101  37.467 [615s]
+  win100   part=202  36.910 [528s]
+= win100   37.291 +- 0.330
+
+  win2x    part=None 37.681 [569s]
+  win2x    part=101  37.363 [608s]
