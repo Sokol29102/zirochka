@@ -99,6 +99,36 @@ Grouped 5-fold `GroupKFold` on `cluster`, scored with our reimplementation of
 
 Out-of-fold validation on training data, not a benchmark result.
 
+### Adding a model
+
+One new file, nothing to register. Drop `ires/models/<name>.py` with a class that has
+`fit` and `predict`, and end the file with:
+
+```python
+MODEL = YourModel          # the class, not an instance
+NEEDS_SEQUENCES = True     # optional; without it the model gets tabular features
+```
+
+It works on the next run:
+
+```bash
+python scripts/evaluate.py data/WinOmicsHack_YP_IRES_train.tsv --model <name>
+```
+
+The interface is `ires/models/base.py`: `fit(X, y)`, where `y` maps each cell type to
+a log2 array with NaN where it was not measured, and `predict(X)` returning three
+finite log2 arrays. Calibration and the conversion to ratios happen later, in
+`ires/calibrate.py` and `scripts/predict.py`.
+
+`gbm`, `cnn` and `ridge` keep explicit branches in `build()`: they carry measured
+defaults and a lazily imported backend, so the submission path never depends on a
+directory scan. Discovery is an extra branch, not a replacement.
+
+Why not a hand-maintained registry: it would be one shared file that everyone adding a
+model has to edit, so every experiment would be a merge conflict against every other.
+Discovery by filename makes a new model exactly one new file, touching nothing anyone
+else is editing.
+
 ### Which script to work in
 
 `scripts/evaluate.py` is the experiment loop: it runs the grouped CV, prints the
@@ -308,7 +338,7 @@ to the metagenomic screening the task actually asks for.
 
 ## Tests
 
-`make test` — 35 tests, no organizers' data and no network, a few seconds.
+`make test` — 43 tests, no organizers' data and no network, a few seconds.
 
 `tests/test_scoring.py` guards the scoring invariants: the constant baseline must
 score exactly 0, a perfect prediction exactly 75, a shared positive rescaling must
@@ -325,6 +355,13 @@ a flag that cannot fire is not a flag.
 `tests/test_inference_roundtrip.py` drives train → freeze → predict → validate on
 synthetic data, because that chain is what runs once, under time pressure, on an
 unseen benchmark. It also checks that the validator actually rejects a zero ratio.
+
+`tests/test_model_discovery.py` guards discovery by filename: the builtins resolve
+without a directory scan, a file dropped into the package is built fresh per fold,
+`NEEDS_SEQUENCES` defaults to off, and each of the three ways to wire a model up
+wrongly -- no file, no `MODEL`, `MODEL` set to an instance -- raises an error naming
+what to fix. The temporary model is written to a tmp directory appended to the
+package's `__path__`, never into the source tree.
 
 `tests/test_environment.py` checks the deliverables themselves: that the core pins in
 `pyproject.toml`, `environment.yml` and `requirements.txt` are identical, that
@@ -373,4 +410,17 @@ instead of ignoring them. The choice of input frame moved out of `train.py` into
 `ires.features.frame_for_model`, so both scripts read it from one place rather than
 from two copies that can drift.
 
-This branch adds 8 tests; with the 8 that came from `main`, the suite is 19 → 35.
+**Models are discovered by filename** (`ires/models/__init__.py`,
+`tests/test_model_discovery.py`). Adding a model meant a new file plus two edits to a
+registry: the name in `MODELS` and a branch in `build()`. A registry is one shared
+file, so with three people and a pile of experiments every model conflicts with every
+other. Now `ires/models/<name>.py` ending in `MODEL = YourModel` is enough, and
+`NEEDS_SEQUENCES` replaces the hand-kept list in `needs_sequences()`. The three
+builtins keep explicit branches, so the submission path never depends on a directory
+scan, and `MODELS` is computed by reading the directory and never imports the model
+modules -- importing them all would drag torch and transformers into a path meant to
+need neither. The three ways to wire a model up wrongly each raise an error naming the
+fix. Verified end to end: a file holding ridge on the existing features scored
+21.00/75 with no registry edit at all.
+
+Test suite: 35 → 43.
