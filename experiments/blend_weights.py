@@ -118,8 +118,9 @@ def fit_percell(comp, y, start, rounds: int = 3, r_hi="fold"):
 
 # ---------------------------------------------------------------- main run
 
-REF = {"w_d": {"mtubes": 0.35, "tcell": 0.35, "hepa": 0.30},
-       "w_a": 0.2, "w_h": 0.30, "lam": 0.25}
+# The reference row mirrors scripts/train.py, so "vs hand" always reads as
+# "vs what the submission currently does". Override it with --ref.
+REF = {"w_d": 0.35, "w_a": 0.2, "w_h": 0.30, "lam": 0.25}
 
 
 def nested_run(X, y, g, seed, splits, log, **kw):
