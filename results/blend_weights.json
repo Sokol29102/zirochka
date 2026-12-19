@@ -1,0 +1,614 @@
+{
+ "rows": {
+  "hand": [
+   {
+    "seed": null,
+    "fold_total": 38.00569729953087,
+    "leaflet_total": 36.68124561564905,
+    "s1": 12.93857356386036,
+    "s2": 7.292009575004615,
+    "s3_fold": 1.7544567682588088,
+    "s3_leaflet": 0.4300050843769849,
+    "s4": 16.02065739240709
+   },
+   {
+    "seed": 101,
+    "fold_total": 37.39237759967399,
+    "leaflet_total": 36.24318340810529,
+    "s1": 12.820420157206929,
+    "s2": 7.028163174998378,
+    "s3_fold": 1.6578552255390937,
+    "s3_leaflet": 0.5086610339703924,
+    "s4": 15.885939041929591
+   },
+   {
+    "seed": 202,
+    "fold_total": 36.63984836148383,
+    "leaflet_total": 35.53525570036027,
+    "s1": 12.344660006871703,
+    "s2": 6.737881005895407,
+    "s3_fold": 1.6576178622103652,
+    "s3_leaflet": 0.5530252010868082,
+    "s4": 15.899689486506354
+   }
+  ],
+  "handlam": [
+   {
+    "seed": null,
+    "fold_total": 37.70797744047208,
+    "leaflet_total": 36.395134647521864,
+    "s1": 12.867639012349278,
+    "s2": 7.227057002152584,
+    "s3_fold": 1.7033102425758373,
+    "s3_leaflet": 0.39046744962562197,
+    "s4": 15.909971183394378
+   },
+   {
+    "seed": 101,
+    "fold_total": 37.39237759967399,
+    "leaflet_total": 36.24318340810529,
+    "s1": 12.820420157206929,
+    "s2": 7.028163174998378,
+    "s3_fold": 1.6578552255390937,
+    "s3_leaflet": 0.5086610339703924,
+    "s4": 15.885939041929591
+   },
+   {
+    "seed": 202,
+    "fold_total": 36.63984836148383,
+    "leaflet_total": 35.53525570036027,
+    "s1": 12.344660006871703,
+    "s2": 6.737881005895407,
+    "s3_fold": 1.6576178622103652,
+    "s3_leaflet": 0.5530252010868082,
+    "s4": 15.899689486506354
+   }
+  ],
+  "glob": [
+   {
+    "seed": null,
+    "fold_total": 37.66885944011953,
+    "leaflet_total": 36.43868674641712,
+    "s1": 13.201887080792957,
+    "s2": 7.002942158316286,
+    "s3_fold": 1.500501993873641,
+    "s3_leaflet": 0.27032930017122386,
+    "s4": 15.96352820713665
+   },
+   {
+    "seed": 101,
+    "fold_total": 37.60438133401879,
+    "leaflet_total": 36.51361979112682,
+    "s1": 13.128700977025353,
+    "s2": 6.905921953334248,
+    "s3_fold": 1.5320966712276987,
+    "s3_leaflet": 0.4413351283357308,
+    "s4": 16.037661732431488
+   },
+   {
+    "seed": 202,
+    "fold_total": 36.789240818370274,
+    "leaflet_total": 35.749027565378604,
+    "s1": 12.670582577815523,
+    "s2": 6.5676553556547965,
+    "s3_fold": 1.509302054342367,
+    "s3_leaflet": 0.46908880135069664,
+    "s4": 16.041700830557588
+   }
+  ],
+  "cell": [
+   {
+    "seed": null,
+    "fold_total": 37.762966309240014,
+    "leaflet_total": 36.48193547023227,
+    "s1": 13.36348216375902,
+    "s2": 6.924791388310338,
+    "s3_fold": 1.494331075164061,
+    "s3_leaflet": 0.2133002361563301,
+    "s4": 15.980361682006592
+   },
+   {
+    "seed": 101,
+    "fold_total": 37.68589743243503,
+    "leaflet_total": 36.572614791891894,
+    "s1": 13.332400554693294,
+    "s2": 6.988674323830788,
+    "s3_fold": 1.4668967632003016,
+    "s3_leaflet": 0.3536141226571718,
+    "s4": 15.897925790710644
+   },
+   {
+    "seed": 202,
+    "fold_total": 36.977720467777374,
+    "leaflet_total": 35.88851033678819,
+    "s1": 12.938352082029219,
+    "s2": 6.529047400263861,
+    "s3_fold": 1.418206949430554,
+    "s3_leaflet": 0.32899681844137046,
+    "s4": 16.092114036053733
+   }
+  ],
+  "pooled": [
+   {
+    "seed": null,
+    "fold_total": 37.98133547771093,
+    "leaflet_total": 36.691842422381384,
+    "s1": 13.063566987921947,
+    "s2": 7.123603836306783,
+    "s3_fold": 1.6682290280329672,
+    "s3_leaflet": 0.37873597270342574,
+    "s4": 16.12593562544923
+   },
+   {
+    "seed": 101,
+    "fold_total": 37.687448462877484,
+    "leaflet_total": 36.60212578797399,
+    "s1": 13.019980104515295,
+    "s2": 6.938442032605404,
+    "s3_fold": 1.5291362334471215,
+    "s3_leaflet": 0.4438135585436318,
+    "s4": 16.19989009230966
+   },
+   {
+    "seed": 202,
+    "fold_total": 36.95381684681845,
+    "leaflet_total": 35.92318068344066,
+    "s1": 12.623812479283952,
+    "s2": 6.626898163648141,
+    "s3_fold": 1.4981433003136657,
+    "s3_leaflet": 0.467507136935878,
+    "s4": 16.204962903572692
+   }
+  ],
+  "_picks": [
+   {
+    "seed": null,
+    "picks": [
+     {
+      "fold": 0,
+      "lam_hand": 0.2,
+      "glob": {
+       "w_d": 0.5,
+       "w_a": 0.2,
+       "lam": 0.2
+      },
+      "cell": {
+       "w_d": {
+        "mtubes": 0.6,
+        "tcell": 0.8,
+        "hepa": 0.1
+       },
+       "w_a": {
+        "mtubes": 0.3,
+        "tcell": 0.4,
+        "hepa": 0.1
+       },
+       "lam": 0.2
+      },
+      "inner_gain_global": 0.20997604352507437,
+      "inner_gain_percell": 0.26506432696854887
+     },
+     {
+      "fold": 1,
+      "lam_hand": 0.25,
+      "glob": {
+       "w_d": 0.1,
+       "w_a": 0.3,
+       "lam": 0.25
+      },
+      "cell": {
+       "w_d": {
+        "mtubes": 0.8,
+        "tcell": 0.3,
+        "hepa": 0.0
+       },
+       "w_a": {
+        "mtubes": 0.1,
+        "tcell": 0.5,
+        "hepa": 0.1
+       },
+       "lam": 0.25
+      },
+      "inner_gain_global": 0.4031597300177907,
+      "inner_gain_percell": 0.3731070845642108
+     },
+     {
+      "fold": 2,
+      "lam_hand": 0.2,
+      "glob": {
+       "w_d": 0.3,
+       "w_a": 0.1,
+       "lam": 0.25
+      },
+      "cell": {
+       "w_d": {
+        "mtubes": 0.5,
+        "tcell": 0.3,
+        "hepa": 0.4
+       },
+       "w_a": {
+        "mtubes": 0.2,
+        "tcell": 0.2,
+        "hepa": 0.1
+       },
+       "lam": 0.25
+      },
+      "inner_gain_global": 0.688628873079189,
+      "inner_gain_percell": 0.0448917707787686
+     },
+     {
+      "fold": 3,
+      "lam_hand": 0.25,
+      "glob": {
+       "w_d": 0.6,
+       "w_a": 0.2,
+       "lam": 0.3
+      },
+      "cell": {
+       "w_d": {
+        "mtubes": 1.0,
+        "tcell": 0.5,
+        "hepa": 0.2
+       },
+       "w_a": {
+        "mtubes": 0.1,
+        "tcell": 0.3,
+        "hepa": 0.1
+       },
+       "lam": 0.3
+      },
+      "inner_gain_global": 0.2887733161169024,
+      "inner_gain_percell": 0.4063026194093382
+     },
+     {
+      "fold": 4,
+      "lam_hand": 0.25,
+      "glob": {
+       "w_d": 0.6,
+       "w_a": 0.1,
+       "lam": 0.3
+      },
+      "cell": {
+       "w_d": {
+        "mtubes": 1.0,
+        "tcell": 0.5,
+        "hepa": 0.0
+       },
+       "w_a": {
+        "mtubes": 0.0,
+        "tcell": 0.2,
+        "hepa": 0.1
+       },
+       "lam": 0.3
+      },
+      "inner_gain_global": 0.339545948197312,
+      "inner_gain_percell": 0.4815581795989985
+     }
+    ],
+    "pooled": {
+     "total": 37.98133547771093,
+     "w_d": 0.4,
+     "w_a": 0.3,
+     "lam": 0.25
+    }
+   },
+   {
+    "seed": 101,
+    "picks": [
+     {
+      "fold": 0,
+      "lam_hand": 0.25,
+      "glob": {
+       "w_d": 0.4,
+       "w_a": 0.2,
+       "lam": 0.3
+      },
+      "cell": {
+       "w_d": {
+        "mtubes": 0.4,
+        "tcell": 0.7,
+        "hepa": 0.2
+       },
+       "w_a": {
+        "mtubes": 0.1,
+        "tcell": 0.4,
+        "hepa": 0.1
+       },
+       "lam": 0.3
+      },
+      "inner_gain_global": 0.3953379251585929,
+      "inner_gain_percell": 0.2633699784180621
+     },
+     {
+      "fold": 1,
+      "lam_hand": 0.25,
+      "glob": {
+       "w_d": 0.3,
+       "w_a": 0.3,
+       "lam": 0.25
+      },
+      "cell": {
+       "w_d": {
+        "mtubes": 0.1,
+        "tcell": 0.6,
+        "hepa": 0.2
+       },
+       "w_a": {
+        "mtubes": 0.4,
+        "tcell": 0.5,
+        "hepa": 0.2
+       },
+       "lam": 0.25
+      },
+      "inner_gain_global": 0.2582903717773064,
+      "inner_gain_percell": 0.20610123334613917
+     },
+     {
+      "fold": 2,
+      "lam_hand": 0.25,
+      "glob": {
+       "w_d": 0.3,
+       "w_a": 0.2,
+       "lam": 0.3
+      },
+      "cell": {
+       "w_d": {
+        "mtubes": 1.0,
+        "tcell": 0.1,
+        "hepa": 0.2
+       },
+       "w_a": {
+        "mtubes": 0.2,
+        "tcell": 0.4,
+        "hepa": 0.1
+       },
+       "lam": 0.3
+      },
+      "inner_gain_global": 0.29921602072901976,
+      "inner_gain_percell": 0.41112658694748205
+     },
+     {
+      "fold": 3,
+      "lam_hand": 0.25,
+      "glob": {
+       "w_d": 0.4,
+       "w_a": 0.2,
+       "lam": 0.3
+      },
+      "cell": {
+       "w_d": {
+        "mtubes": 0.8,
+        "tcell": 0.3,
+        "hepa": 0.2
+       },
+       "w_a": {
+        "mtubes": 0.3,
+        "tcell": 0.4,
+        "hepa": 0.1
+       },
+       "lam": 0.3
+      },
+      "inner_gain_global": 0.26519940132237707,
+      "inner_gain_percell": 0.23567674901930502
+     },
+     {
+      "fold": 4,
+      "lam_hand": 0.25,
+      "glob": {
+       "w_d": 0.4,
+       "w_a": 0.1,
+       "lam": 0.3
+      },
+      "cell": {
+       "w_d": {
+        "mtubes": 1.0,
+        "tcell": 0.5,
+        "hepa": 0.1
+       },
+       "w_a": {
+        "mtubes": 0.0,
+        "tcell": 0.4,
+        "hepa": 0.1
+       },
+       "lam": 0.3
+      },
+      "inner_gain_global": 0.4162697560454589,
+      "inner_gain_percell": 0.5481097098433025
+     }
+    ],
+    "pooled": {
+     "total": 37.68744846287748,
+     "w_d": 0.5,
+     "w_a": 0.2,
+     "lam": 0.3
+    }
+   },
+   {
+    "seed": 202,
+    "picks": [
+     {
+      "fold": 0,
+      "lam_hand": 0.25,
+      "glob": {
+       "w_d": 0.4,
+       "w_a": 0.3,
+       "lam": 0.25
+      },
+      "cell": {
+       "w_d": {
+        "mtubes": 1.0,
+        "tcell": 0.4,
+        "hepa": 0.2
+       },
+       "w_a": {
+        "mtubes": 0.4,
+        "tcell": 0.4,
+        "hepa": 0.1
+       },
+       "lam": 0.3
+      },
+      "inner_gain_global": 0.13662792455822625,
+      "inner_gain_percell": 0.2905802955318464
+     },
+     {
+      "fold": 1,
+      "lam_hand": 0.25,
+      "glob": {
+       "w_d": 0.5,
+       "w_a": 0.2,
+       "lam": 0.3
+      },
+      "cell": {
+       "w_d": {
+        "mtubes": 1.0,
+        "tcell": 0.5,
+        "hepa": 0.2
+       },
+       "w_a": {
+        "mtubes": 0.1,
+        "tcell": 0.3,
+        "hepa": 0.1
+       },
+       "lam": 0.25
+      },
+      "inner_gain_global": 0.24892796775416315,
+      "inner_gain_percell": 0.43654160340881987
+     },
+     {
+      "fold": 2,
+      "lam_hand": 0.25,
+      "glob": {
+       "w_d": 0.3,
+       "w_a": 0.2,
+       "lam": 0.3
+      },
+      "cell": {
+       "w_d": {
+        "mtubes": 0.9,
+        "tcell": 0.5,
+        "hepa": 0.1
+       },
+       "w_a": {
+        "mtubes": 0.1,
+        "tcell": 0.3,
+        "hepa": 0.1
+       },
+       "lam": 0.3
+      },
+      "inner_gain_global": 0.40123131497323783,
+      "inner_gain_percell": 0.31778370579445436
+     },
+     {
+      "fold": 3,
+      "lam_hand": 0.25,
+      "glob": {
+       "w_d": 0.5,
+       "w_a": 0.2,
+       "lam": 0.25
+      },
+      "cell": {
+       "w_d": {
+        "mtubes": 1.0,
+        "tcell": 0.5,
+        "hepa": 0.2
+       },
+       "w_a": {
+        "mtubes": 0.3,
+        "tcell": 0.3,
+        "hepa": 0.1
+       },
+       "lam": 0.25
+      },
+      "inner_gain_global": 0.2028047268397941,
+      "inner_gain_percell": 0.2558569764979879
+     },
+     {
+      "fold": 4,
+      "lam_hand": 0.25,
+      "glob": {
+       "w_d": 0.5,
+       "w_a": 0.2,
+       "lam": 0.3
+      },
+      "cell": {
+       "w_d": {
+        "mtubes": 1.0,
+        "tcell": 0.7,
+        "hepa": 0.2
+       },
+       "w_a": {
+        "mtubes": 0.2,
+        "tcell": 0.4,
+        "hepa": 0.1
+       },
+       "lam": 0.3
+      },
+      "inner_gain_global": 0.20633334113307455,
+      "inner_gain_percell": 0.31768436712464876
+     }
+    ],
+    "pooled": {
+     "total": 36.95381684681845,
+     "w_d": 0.5,
+     "w_a": 0.2,
+     "lam": 0.3
+    }
+   }
+  ]
+ },
+ "log": [
+  "partition seed=None",
+  "  components ready [314s], linearity 1.78e-15",
+  "  fold 0: lam_hand=0.2  global wd=0.5 wa=0.2 lam=0.2  inner ++0.21/+0.27",
+  "  fold 1: lam_hand=0.25  global wd=0.1 wa=0.3 lam=0.25  inner ++0.40/+0.37",
+  "  fold 2: lam_hand=0.2  global wd=0.3 wa=0.1 lam=0.25  inner ++0.69/+0.04",
+  "  fold 3: lam_hand=0.25  global wd=0.6 wa=0.2 lam=0.3  inner ++0.29/+0.41",
+  "  fold 4: lam_hand=0.25  global wd=0.6 wa=0.1 lam=0.3  inner ++0.34/+0.48",
+  "    components -> results\\components_seedNone.npz",
+  "    hand      fold-R_hi  38.01  leaflet  36.68   S1 12.94/21  S2  7.29/18  S3  1.75/15  S4 16.02/21  = 38.01/75",
+  "    handlam   fold-R_hi  37.71  leaflet  36.40   S1 12.87/21  S2  7.23/18  S3  1.70/15  S4 15.91/21  = 37.71/75",
+  "    glob      fold-R_hi  37.67  leaflet  36.44   S1 13.20/21  S2  7.00/18  S3  1.50/15  S4 15.96/21  = 37.67/75",
+  "    cell      fold-R_hi  37.76  leaflet  36.48   S1 13.36/21  S2  6.92/18  S3  1.49/15  S4 15.98/21  = 37.76/75",
+  "    pooled    fold-R_hi  37.98  leaflet  36.69   S1 13.06/21  S2  7.12/18  S3  1.67/15  S4 16.13/21  = 37.98/75",
+  "partition seed=101",
+  "  components ready [331s], linearity 1.78e-15",
+  "  fold 0: lam_hand=0.25  global wd=0.4 wa=0.2 lam=0.3  inner ++0.40/+0.26",
+  "  fold 1: lam_hand=0.25  global wd=0.3 wa=0.3 lam=0.25  inner ++0.26/+0.21",
+  "  fold 2: lam_hand=0.25  global wd=0.3 wa=0.2 lam=0.3  inner ++0.30/+0.41",
+  "  fold 3: lam_hand=0.25  global wd=0.4 wa=0.2 lam=0.3  inner ++0.27/+0.24",
+  "  fold 4: lam_hand=0.25  global wd=0.4 wa=0.1 lam=0.3  inner ++0.42/+0.55",
+  "    components -> results\\components_seed101.npz",
+  "    hand      fold-R_hi  37.39  leaflet  36.24   S1 12.82/21  S2  7.03/18  S3  1.66/15  S4 15.89/21  = 37.39/75",
+  "    handlam   fold-R_hi  37.39  leaflet  36.24   S1 12.82/21  S2  7.03/18  S3  1.66/15  S4 15.89/21  = 37.39/75",
+  "    glob      fold-R_hi  37.60  leaflet  36.51   S1 13.13/21  S2  6.91/18  S3  1.53/15  S4 16.04/21  = 37.60/75",
+  "    cell      fold-R_hi  37.69  leaflet  36.57   S1 13.33/21  S2  6.99/18  S3  1.47/15  S4 15.90/21  = 37.69/75",
+  "    pooled    fold-R_hi  37.69  leaflet  36.60   S1 13.02/21  S2  6.94/18  S3  1.53/15  S4 16.20/21  = 37.69/75",
+  "partition seed=202",
+  "  components ready [948s], linearity 1.78e-15",
+  "  fold 0: lam_hand=0.25  global wd=0.4 wa=0.3 lam=0.25  inner ++0.14/+0.29",
+  "  fold 1: lam_hand=0.25  global wd=0.5 wa=0.2 lam=0.3  inner ++0.25/+0.44",
+  "  fold 2: lam_hand=0.25  global wd=0.3 wa=0.2 lam=0.3  inner ++0.40/+0.32",
+  "  fold 3: lam_hand=0.25  global wd=0.5 wa=0.2 lam=0.25  inner ++0.20/+0.26",
+  "  fold 4: lam_hand=0.25  global wd=0.5 wa=0.2 lam=0.3  inner ++0.21/+0.32",
+  "    components -> results\\components_seed202.npz",
+  "    hand      fold-R_hi  36.64  leaflet  35.54   S1 12.34/21  S2  6.74/18  S3  1.66/15  S4 15.90/21  = 36.64/75",
+  "    handlam   fold-R_hi  36.64  leaflet  35.54   S1 12.34/21  S2  6.74/18  S3  1.66/15  S4 15.90/21  = 36.64/75",
+  "    glob      fold-R_hi  36.79  leaflet  35.75   S1 12.67/21  S2  6.57/18  S3  1.51/15  S4 16.04/21  = 36.79/75",
+  "    cell      fold-R_hi  36.98  leaflet  35.89   S1 12.94/21  S2  6.53/18  S3  1.42/15  S4 16.09/21  = 36.98/75",
+  "    pooled    fold-R_hi  36.95  leaflet  35.92   S1 12.62/21  S2  6.63/18  S3  1.50/15  S4 16.20/21  = 36.95/75",
+  "",
+  "paired per-partition totals (fold-recomputed R_hi, internal tuning scale)",
+  "  hand      [38.01 37.39 36.64] mean  37.35  vs hand [0. 0. 0.] mean +0.00",
+  "  handlam   [37.71 37.39 36.64] mean  37.25  vs hand [-0.3  0.   0. ] mean -0.10",
+  "  glob      [37.67 37.6  36.79] mean  37.35  vs hand [-0.34  0.21  0.15] mean +0.01",
+  "  cell      [37.76 37.69 36.98] mean  37.48  vs hand [-0.24  0.29  0.34] mean +0.13",
+  "  pooled    [37.98 37.69 36.95] mean  37.54  vs hand [-0.02  0.3   0.31] mean +0.19",
+  "",
+  "headline (leaflet R_hi)",
+  "  hand      [36.68 36.24 35.54] mean  36.15 +- 0.58",
+  "  handlam   [36.4  36.24 35.54] mean  36.06 +- 0.46",
+  "  glob      [36.44 36.51 35.75] mean  36.23 +- 0.42",
+  "  cell      [36.48 36.57 35.89] mean  36.31 +- 0.37",
+  "  pooled    [36.69 36.6  35.92] mean  36.41 +- 0.42"
+ ]
+}

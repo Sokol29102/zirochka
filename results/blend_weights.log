@@ -1,0 +1,55 @@
+features (1686, 107), 1686 rows
+partition seed=None
+  components ready [314s], linearity 1.78e-15
+  fold 0: lam_hand=0.2  global wd=0.5 wa=0.2 lam=0.2  inner ++0.21/+0.27
+  fold 1: lam_hand=0.25  global wd=0.1 wa=0.3 lam=0.25  inner ++0.40/+0.37
+  fold 2: lam_hand=0.2  global wd=0.3 wa=0.1 lam=0.25  inner ++0.69/+0.04
+  fold 3: lam_hand=0.25  global wd=0.6 wa=0.2 lam=0.3  inner ++0.29/+0.41
+  fold 4: lam_hand=0.25  global wd=0.6 wa=0.1 lam=0.3  inner ++0.34/+0.48
+    components -> results\components_seedNone.npz
+    hand      fold-R_hi  38.01  leaflet  36.68   S1 12.94/21  S2  7.29/18  S3  1.75/15  S4 16.02/21  = 38.01/75
+    handlam   fold-R_hi  37.71  leaflet  36.40   S1 12.87/21  S2  7.23/18  S3  1.70/15  S4 15.91/21  = 37.71/75
+    glob      fold-R_hi  37.67  leaflet  36.44   S1 13.20/21  S2  7.00/18  S3  1.50/15  S4 15.96/21  = 37.67/75
+    cell      fold-R_hi  37.76  leaflet  36.48   S1 13.36/21  S2  6.92/18  S3  1.49/15  S4 15.98/21  = 37.76/75
+    pooled    fold-R_hi  37.98  leaflet  36.69   S1 13.06/21  S2  7.12/18  S3  1.67/15  S4 16.13/21  = 37.98/75
+partition seed=101
+  components ready [331s], linearity 1.78e-15
+  fold 0: lam_hand=0.25  global wd=0.4 wa=0.2 lam=0.3  inner ++0.40/+0.26
+  fold 1: lam_hand=0.25  global wd=0.3 wa=0.3 lam=0.25  inner ++0.26/+0.21
+  fold 2: lam_hand=0.25  global wd=0.3 wa=0.2 lam=0.3  inner ++0.30/+0.41
+  fold 3: lam_hand=0.25  global wd=0.4 wa=0.2 lam=0.3  inner ++0.27/+0.24
+  fold 4: lam_hand=0.25  global wd=0.4 wa=0.1 lam=0.3  inner ++0.42/+0.55
+    components -> results\components_seed101.npz
+    hand      fold-R_hi  37.39  leaflet  36.24   S1 12.82/21  S2  7.03/18  S3  1.66/15  S4 15.89/21  = 37.39/75
+    handlam   fold-R_hi  37.39  leaflet  36.24   S1 12.82/21  S2  7.03/18  S3  1.66/15  S4 15.89/21  = 37.39/75
+    glob      fold-R_hi  37.60  leaflet  36.51   S1 13.13/21  S2  6.91/18  S3  1.53/15  S4 16.04/21  = 37.60/75
+    cell      fold-R_hi  37.69  leaflet  36.57   S1 13.33/21  S2  6.99/18  S3  1.47/15  S4 15.90/21  = 37.69/75
+    pooled    fold-R_hi  37.69  leaflet  36.60   S1 13.02/21  S2  6.94/18  S3  1.53/15  S4 16.20/21  = 37.69/75
+partition seed=202
+  components ready [948s], linearity 1.78e-15
+  fold 0: lam_hand=0.25  global wd=0.4 wa=0.3 lam=0.25  inner ++0.14/+0.29
+  fold 1: lam_hand=0.25  global wd=0.5 wa=0.2 lam=0.3  inner ++0.25/+0.44
+  fold 2: lam_hand=0.25  global wd=0.3 wa=0.2 lam=0.3  inner ++0.40/+0.32
+  fold 3: lam_hand=0.25  global wd=0.5 wa=0.2 lam=0.25  inner ++0.20/+0.26
+  fold 4: lam_hand=0.25  global wd=0.5 wa=0.2 lam=0.3  inner ++0.21/+0.32
+    components -> results\components_seed202.npz
+    hand      fold-R_hi  36.64  leaflet  35.54   S1 12.34/21  S2  6.74/18  S3  1.66/15  S4 15.90/21  = 36.64/75
+    handlam   fold-R_hi  36.64  leaflet  35.54   S1 12.34/21  S2  6.74/18  S3  1.66/15  S4 15.90/21  = 36.64/75
+    glob      fold-R_hi  36.79  leaflet  35.75   S1 12.67/21  S2  6.57/18  S3  1.51/15  S4 16.04/21  = 36.79/75
+    cell      fold-R_hi  36.98  leaflet  35.89   S1 12.94/21  S2  6.53/18  S3  1.42/15  S4 16.09/21  = 36.98/75
+    pooled    fold-R_hi  36.95  leaflet  35.92   S1 12.62/21  S2  6.63/18  S3  1.50/15  S4 16.20/21  = 36.95/75
+
+paired per-partition totals (fold-recomputed R_hi, internal tuning scale)
+  hand      [38.01 37.39 36.64] mean  37.35  vs hand [0. 0. 0.] mean +0.00
+  handlam   [37.71 37.39 36.64] mean  37.25  vs hand [-0.3  0.   0. ] mean -0.10
+  glob      [37.67 37.6  36.79] mean  37.35  vs hand [-0.34  0.21  0.15] mean +0.01
+  cell      [37.76 37.69 36.98] mean  37.48  vs hand [-0.24  0.29  0.34] mean +0.13
+  pooled    [37.98 37.69 36.95] mean  37.54  vs hand [-0.02  0.3   0.31] mean +0.19
+
+headline (leaflet R_hi)
+  hand      [36.68 36.24 35.54] mean  36.15 +- 0.58
+  handlam   [36.4  36.24 35.54] mean  36.06 +- 0.46
+  glob      [36.44 36.51 35.75] mean  36.23 +- 0.42
+  cell      [36.48 36.57 35.89] mean  36.31 +- 0.37
+  pooled    [36.69 36.6  35.92] mean  36.41 +- 0.42
+wrote results\blend_weights.json
