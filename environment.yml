@@ -1,0 +1,48 @@
+# Environment for the frozen submission run.
+#
+#   conda env create -f environment.yml && conda activate ires
+#
+# That installs the package too, so `import ires` and the scripts work from any
+# directory. Pure pip instead: `pip install -e .` (see pyproject.toml), or
+# `pip install -r requirements.txt`.
+#
+# The core block is everything the submission path needs -- `--model gbm` and
+# scripts/predict.py. Nothing on that path imports torch, so a frozen run cannot
+# fail for want of a GPU, a compiler or a network.
+#
+# The extras below it are the two sequence baselines (measured negative results,
+# 24.60 and 21.66 of 75) and the EDA notebook. torch is CPU-only on purpose.
+#
+# These pins are the laptop environment the headline numbers were measured in.
+# Second verified environment (main PC, RTX 5060 Ti, sm_120): python 3.10.16,
+# numpy 2.1.3, pandas 2.3.3, scikit-learn 1.7.2, scipy 1.15.2, lightgbm 4.7.0,
+# torch 2.11.0+cu128, transformers 5.20.2 -- gbm totals 36.02 there against the
+# laptop's 35.85, which is library-version noise, not a change in method.
+#
+# The core pins are kept identical to pyproject.toml and requirements.txt by
+# tests/test_environment.py, so editing one file alone fails the suite.
+name: ires
+channels: [conda-forge]
+dependencies:
+  - python=3.12
+  - pip=24.2
+  - pip:
+      # --- core: submission model and inference ---
+      - numpy==2.1.3
+      - scipy==1.14.1
+      - pandas==2.2.3
+      - scikit-learn==1.5.2
+      - lightgbm==4.5.0
+      # --- the package itself, editable ---
+      - -e .
+      # --- optional: sequence baselines and the notebook ---
+      # torch CPU wheels live on a separate index
+      - --extra-index-url https://download.pytorch.org/whl/cpu
+      - torch==2.9.1
+      - transformers==4.46.3
+      - jupyterlab==4.3.4
+      - matplotlib==3.9.3
+      # ViennaRNA is used only by the notebook's structure section, which skips
+      # itself when the import fails. Dropping it costs ~0.65 points.
+      - viennarna==2.7.0
+      - pytest==8.3.4

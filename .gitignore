@@ -9,7 +9,10 @@ data/*
 *.tsv
 *.docx
 *.pdf
-submission_*.csv
+
+# submission_[Team].csv is deliverable 1, so it is NOT ignored -- it must be in
+# the repository when we hand it over. Only the benchmark template it is built
+# from is organizer data, and that is covered by data/* above.
 
 # Model weights: reproducible from scripts/train.py, and too large to version.
 # Anchored with a leading slash, so the package directory ires/models/ -- which

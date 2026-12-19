@@ -5,10 +5,21 @@ KSE Winter Omics Hackathon 2026, YP Biotech / Yuria-Pharm track.
 Predicts the activity of an RNA sequence as an IRES in three cell types
 (`mtubes`, `tcell`, `hepa`), relative to a PV IRES reference, from sequence alone.
 
+## Deliverables, and where each one is
+
+| the task asks for | here |
+|---|---|
+| `submission_[Team].csv`, ratios, finite and strictly positive | `make submit` writes `submission_zirochka.csv`; `scripts/validate_submission.py` refuses anything the scorer would reject |
+| `README.md` | this file |
+| `environment.yml` | `environment.yml` (conda), `requirements.txt` (pip) and `pyproject.toml` (editable install) — kept in step by `tests/test_environment.py` |
+| fixed seed | `ires/seed.py`, `SEED = 20261220`, set at the top of every entry point |
+| inference script: submission-formatted CSV without predictions in, submission format out | `scripts/predict.py --model … --template … --out …` |
+| warm-up: composition by source, set strategy, distributions | `notebooks/01_eda.ipynb` sections 7–8 |
+
 ## Quick start
 
 ```bash
-pip install -e .                      # core only; the submission path needs nothing else
+conda env create -f environment.yml && conda activate ires     # or: pip install -e .
 cp <organizers>/Data/WinOmicsHack_YP_IRES_train.tsv  data/
 cp <organizers>/Submission/submission_template.csv   data/
 
@@ -16,6 +27,9 @@ make score      # grouped-CV score, writes nothing
 make all        # train -> models/final.pkl, predict, validate
 make test
 ```
+
+Install with pip instead if you prefer: `pip install -e .` installs the core only, which is
+all the submission path needs.
 
 `make` calls whatever `python` is first on PATH. If that is not the interpreter you
 installed into, override it: `make test PY=/path/to/python` (or `PY=python3`).
@@ -193,7 +207,7 @@ to the metagenomic screening the task actually asks for.
 
 ## Tests
 
-`make test` — 15 tests, no organizers' data and no network, a few seconds.
+`make test` — 19 tests, no organizers' data and no network, a few seconds.
 
 `tests/test_scoring.py` guards the scoring invariants: the constant baseline must
 score exactly 0, a perfect prediction exactly 75, a shared positive rescaling must
@@ -203,9 +217,15 @@ leave S1/S2/S4 untouched, and `cluster` must stay in `FORBIDDEN_FEATURES`.
 synthetic data, because that chain is what runs once, under time pressure, on an
 unseen benchmark. It also checks that the validator actually rejects a zero ratio.
 
+`tests/test_environment.py` checks the deliverables themselves: that the core pins in
+`pyproject.toml`, `environment.yml` and `requirements.txt` are identical, that
+`environment.yml` installs the package, that the seed is fixed and set in every entry point,
+and that the submission columns still match the organizers' format. Three dependency files
+that must agree is three chances to edit one and forget the others.
+
 ## Environments
 
-`pyproject.toml` pins the laptop environment the headline numbers were measured in
+`environment.yml` and `pyproject.toml` pin the laptop environment the headline numbers were measured in
 (python 3.12, CPU-only torch 2.9.1 in the `nn` extra). Install extras only if you
 want the sequence baselines (`.[nn]`) or the notebook (`.[notebook]`).
 
