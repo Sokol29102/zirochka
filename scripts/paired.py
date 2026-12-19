@@ -103,6 +103,11 @@ def main() -> int:
     ap.add_argument("train")
     ap.add_argument("--a", default="gbm", help="baseline")
     ap.add_argument("--b", required=True, help="challenger")
+    ap.add_argument("--b-actives-weight", type=float, default=None,
+                    help="override the challenger's actives_weight. Stating it on "
+                         "the command line keeps it visible that the value was "
+                         "chosen on this same CV, and the result is optimistic by "
+                         "however much that choice was worth.")
     ap.add_argument("--seeds", type=int, default=3)
     ap.add_argument("--splits", type=int, default=5)
     args = ap.parse_args()
@@ -118,7 +123,9 @@ def main() -> int:
     for i in range(args.seeds):
         seed = SEED + i
         fa, pa = fold_scores(X, y, groups, make(args.a, seed), args.splits)
-        fb, pb = fold_scores(X, y, groups, make(args.b, seed), args.splits)
+        bkw = ({} if args.b_actives_weight is None
+               else {"actives_weight": args.b_actives_weight})
+        fb, pb = fold_scores(X, y, groups, make(args.b, seed, **bkw), args.splits)
         d = [b - a for a, b in zip(fa, fb)]
         diffs.extend(d)
         print(f"seed {seed}   pooled {args.a} {pa.total:.2f} -> {args.b} {pb.total:.2f}"
