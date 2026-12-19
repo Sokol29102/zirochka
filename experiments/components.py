@@ -89,14 +89,24 @@ def check_linear(m: IresModel, X: pd.DataFrame, comp, w_d=0.6, w_a=0.4, w_h=0.3,
     return max(float(np.max(np.abs(np.asarray(ref[c], float) - got[c]))) for c in CELLS)
 
 
-def fit_model(X: pd.DataFrame, y: dict[str, np.ndarray], **kw) -> IresModel:
-    """Fit with both auxiliary families switched on, so all heads exist."""
+def fit_model(X: pd.DataFrame, y: dict[str, np.ndarray], groups=None, **kw) -> IresModel:
+    """Fit with every auxiliary family switched on, so all heads exist.
+
+    `groups` is passed straight through where the model accepts it: the
+    actives-head standardisation splits on the homology cluster, and omitting it
+    there falls back to a random split, which is not what the shipped model
+    does.
+    """
     fields = {"delta_weight": 1.0, "actives_weight": 1.0,
               "rank_targets": kw.pop("rank_targets", True),
               "delta_objective": kw.pop("delta_objective", "huber"), **kw}
     if HEPA_ATTR in IresModel.__dataclass_fields__:
         fields.setdefault(HEPA_ATTR, 1.0)
-    return IresModel(**fields).fit(X, y)
+    m = IresModel(**fields)
+    import inspect
+    if "groups" in inspect.signature(m.fit).parameters:
+        return m.fit(X, y, groups=groups)
+    return m.fit(X, y)
 
 
 def component_oof(X: pd.DataFrame, y: dict[str, np.ndarray], groups,
@@ -111,20 +121,23 @@ def component_oof(X: pd.DataFrame, y: dict[str, np.ndarray], groups,
     inner_store = []
     lin = 0.0
     for f, (tr, te) in enumerate(folds):
-        m = fit_model(X.iloc[tr], {c: np.asarray(y[c], float)[tr] for c in CELLS}, **kw)
+        g_all = np.asarray(groups)
+        m = fit_model(X.iloc[tr], {c: np.asarray(y[c], float)[tr] for c in CELLS},
+                      groups=g_all[tr], **kw)
         comp = components(m, X.iloc[te])
         lin = max(lin, check_linear(m, X.iloc[te], comp))
         for k in COMPONENTS:
             for c in CELLS:
                 outer[k][c][te] = comp[k][c]
         # inner loop over the training rows of this outer fold
-        g_tr = np.asarray(groups)[tr]
+        g_tr = g_all[tr]
         n_tr = len(tr)
         inner = {k: {c: np.full(n_tr, np.nan) for c in CELLS} for k in COMPONENTS}
         inner_seed = 7000 + 13 * f + (0 if seed is None else int(seed))
         for itr, ite in group_folds(g_tr, max(2, n_splits - 1), inner_seed):
             mi = fit_model(X.iloc[tr[itr]],
-                           {c: np.asarray(y[c], float)[tr[itr]] for c in CELLS}, **kw)
+                           {c: np.asarray(y[c], float)[tr[itr]] for c in CELLS},
+                           groups=g_all[tr[itr]], **kw)
             ci = components(mi, X.iloc[tr[ite]])
             for k in COMPONENTS:
                 for c in CELLS:

@@ -118,6 +118,10 @@ def fit_percell(comp, y, start, rounds: int = 3, r_hi="fold"):
 
 # ---------------------------------------------------------------- main run
 
+REF = {"w_d": {"mtubes": 0.35, "tcell": 0.35, "hepa": 0.30},
+       "w_a": 0.2, "w_h": 0.30, "lam": 0.25}
+
+
 def nested_run(X, y, g, seed, splits, log, **kw):
     t0 = time.time()
     outer, folds, inner, lin = C.component_oof(X, y, g, n_splits=splits,
@@ -132,9 +136,10 @@ def nested_run(X, y, g, seed, splits, log, **kw):
         ocomp = {k: {c: outer[k][c][te] for c in CELLS} for k in C.COMPONENTS}
 
         # 1. hand weights, hand lambda -- only the centers come from the inner OOF
-        raw_i = C.blend(ic, 0.6, 0.4)
+        raw_i = C.blend(ic, REF["w_d"], REF["w_a"], REF["w_h"])
         cen_h = C.centers_of(raw_i, iy)
-        hand_inner, lam_h, _, _, _ = best_for_weights(ic, iy, 0.6, 0.4)
+        hand_inner, lam_h, _, _, _ = best_for_weights(ic, iy, REF["w_d"],
+                                                      REF["w_a"], REF["w_h"])
         # the hepa classifier on its own, hand weights otherwise
         gh = fit_global(ic, iy, wh_grid=WH_GRID)
         gl = fit_global(ic, iy, wh_grid=(0.0,))
@@ -144,8 +149,8 @@ def nested_run(X, y, g, seed, splits, log, **kw):
         cen_p = C.centers_of(C.blend(ic, pc["w_d"], pc["w_a"], pc["w_h"]), iy)
 
         for key, wd, wa, wh, lam, cen in (
-                ("hand", 0.6, 0.4, 0.0, 0.25, cen_h),
-                ("handlam", 0.6, 0.4, 0.0, lam_h, cen_h),
+                ("hand", REF["w_d"], REF["w_a"], REF["w_h"], REF["lam"], cen_h),
+                ("handlam", REF["w_d"], REF["w_a"], REF["w_h"], lam_h, cen_h),
                 ("glob", gl["w_d"], gl["w_a"], 0.0, gl["lam"], cen_g),
                 ("globhepa", gh["w_d"], gh["w_a"], gh["w_h"], gh["lam"], cen_gh),
                 ("cell", pc["w_d"], pc["w_a"], pc["w_h"], pc["lam"], cen_p)):
@@ -187,6 +192,10 @@ def main() -> int:
                     help="JSON overrides for the actives head params")
     ap.add_argument("--no-rank-targets", action="store_true")
     ap.add_argument("--delta-objective", default="huber")
+    ap.add_argument("--ref", default=None,
+                    help="JSON for the reference row, e.g. "
+                         '\'{"w_d": 0.6, "w_a": 0.4, "w_h": 0.0, "lam": 0.25}\'; '
+                         "the default mirrors scripts/train.py")
     ap.add_argument("--features", default=None,
                     help="npz/parquet of a prebuilt feature frame, for a changed "
                          "feature set; default is ires.features.featurize")
@@ -202,6 +211,8 @@ def main() -> int:
     if args.actives_params:
         kw["actives_params"] = json.loads(args.actives_params)
 
+    if args.ref:
+        REF.update(json.loads(args.ref))
     out = Path(args.out)
     set_global_seed()
     df = load_train(args.train)
@@ -214,6 +225,7 @@ def main() -> int:
         X = featurize(df["sequence"])
     g = df["cluster"].to_numpy()
     print(f"features {X.shape}, {len(df)} rows, model kwargs {kw}", flush=True)
+    print(f"reference row (scripts/train.py): {REF}", flush=True)
 
     rows, report = {}, []
 

@@ -135,3 +135,60 @@ The two are substitutes -- both are doing the same job of pulling hepa's number
 away from what the shared heads want -- so their gains must not be added up.
 
 Widening the box still buys exactly +0.00 on all three partitions.
+
+## Third pass: after the actives-standardisation fix, the constants are done
+
+`c620ad6` fixed the actives-head standardisation -- the inner fold models were
+fitted on raw log2 while the head they standardise is fitted on `rank_gauss` of
+it, so mu and sd came from a different target space -- and wired hepa's two
+knobs into `train.py`. Both matter here: the first changes the scale of the
+`actz` component, which is exactly what `actives_weight` multiplies, so the 0.2
+measured before had to be measured again. The harness now also passes the
+homology clusters into `fit`, so its standardisation splits the way the shipped
+model's does.
+
+Reference row is now `train.py` itself (`w_d` 0.35 with hepa 0.30, `w_a` 0.2,
+`w_h` 0.30, lambda 0.25) rather than the historical 0.6/0.4:
+
+| configuration | per partition | mean | vs train.py |
+|---|---|---|---|
+| current constants | 38.16 37.85 37.31 | 37.77 | -- |
+| same, lambda fitted in fold | 37.88 37.74 37.13 | 37.59 | -0.19 |
+| learned global | 37.99 37.67 37.18 | 37.61 | -0.16 |
+| learned global plus w_h | 37.91 37.63 37.00 | 37.52 | -0.26 |
+| learned per-cell | 38.06 37.82 36.90 | 37.59 | -0.18 |
+| fitted *and* scored on the pooled OOF (leaky) | 37.83 37.84 37.30 | 37.66 | -0.12 |
+
+Every learned variant now loses, including the leaky one, and on essentially
+every partition. The constants sit at or above anything the fitter finds, so
+weight fitting is finished as a line of work: what it had to give, it gave as the
+move from 0.6/0.4 to 0.35/0.2, and there is nothing left behind it.
+
+### The two constant sets overlap but both still pay
+
+Isolated on the same stored components at lambda 0.25, mean over the three
+partitions:
+
+| | mean | vs baseline |
+|---|---|---|
+| old 0.6/0.4, no hepa classifier | 37.09 | -- |
+| old 0.6/0.4 plus hepa's two knobs | 37.41 | +0.31 |
+| 0.35/0.2, no hepa classifier | 37.52 | +0.42 |
+| both, i.e. current `train.py` | 37.61 | +0.52 |
+
+So the earlier warning was right in direction and too strong in degree. On the
+previous component set the hepa classifier and the corrected weights were full
+substitutes; after the standardisation fix they overlap only partly -- 0.31 and
+0.42 separately, 0.52 together. Both are worth keeping; their gains still must
+not be added.
+
+### `hepa_delta_weight` is not earning its parameter
+
+Profiled on partition 1 with everything else at the current constants, hepa's own
+reconciliation share gives 37.721 / 37.776 / 37.800 / 37.799 / 37.771 / 37.621 at
+0.00 / 0.15 / 0.30 / 0.35 / 0.50 / 0.80. The plateau covers 0.30 to 0.35, so the
+knob's current 0.30 and simply sharing the global 0.35 differ by 0.001 -- the
+three-partition totals are identical to two decimals either way. It buys 0.08
+over giving hepa no reconciliation at all. That is a parameter the submission
+could drop without losing anything measurable; it belongs to the hepa branch, so
+this is a note, not a change.
