@@ -1,22 +1,24 @@
-# zirochka — IRES activity prediction
+# zirochka — передбачення активності IRES
 
-KSE Winter Omics Hackathon 2026, YP Biotech / Yuria-Pharm track.
+KSE Winter Omics Hackathon 2026, трек YP Biotech / Yuria-Pharm.
 
-Predicts the activity of an RNA sequence as an IRES in three cell types
-(`mtubes`, `tcell`, `hepa`), relative to a PV IRES reference, from sequence alone.
+Передбачає активність РНК-послідовності як IRES у трьох типах клітин
+(`mtubes`, `tcell`, `hepa`) відносно референсу PV IRES, лише з послідовності.
 
-## Deliverables, and where each one is
+*[English version: `README.en.md`](README.en.md)*
 
-| the task asks for | here |
+## Вимоги до здачі, і де кожна з них
+
+| що вимагає завдання | де це тут |
 |---|---|
-| `submission_[Team].csv`, ratios, finite and strictly positive | `make submit` writes `submission_zirochka.csv`; `scripts/validate_submission.py` refuses anything the scorer would reject |
-| `README.md` | this file |
-| `environment.yml` | `environment.yml` (conda), `requirements.txt` (pip) and `pyproject.toml` (editable install) — kept in step by `tests/test_environment.py` |
-| fixed seed | `ires/seed.py`, `SEED = 20261220`, set at the top of every entry point |
-| inference script: submission-formatted CSV without predictions in, submission format out | `scripts/predict.py --model … --template … --out …` |
-| warm-up: composition by source, set strategy, distributions | `notebooks/01_eda.ipynb` sections 7–8 |
+| `submission_[Team].csv`, відношення, скінченні й строго додатні | `make submit` пише `submission_zirochka.csv`; `scripts/validate_submission.py` відхиляє все, що відхилив би скорер |
+| `README.md` | цей файл |
+| `environment.yml` | `environment.yml` (conda), `requirements.txt` (pip) і `pyproject.toml` (editable-встановлення) — узгоджені між собою через `tests/test_environment.py` |
+| фіксований seed | `ires/seed.py`, `SEED = 20261220`, виставляється на початку кожної точки входу |
+| скрипт інференсу: на вхід CSV у форматі сабмішена без передбачень, на вихід формат сабмішена | `scripts/predict.py --model … --template … --out …` |
+| warm-up: склад за джерелом, стратегія наборів, розподіли | `notebooks/01_eda.ipynb`, розділи 7–8 |
 
-## Quick start
+## Швидкий старт
 
 ```bash
 conda env create -f environment.yml && conda activate ires     # or: pip install -e .
@@ -28,13 +30,13 @@ make all        # train -> models/final.pkl, predict, validate
 make test
 ```
 
-Install with pip instead if you prefer: `pip install -e .` installs the core only, which is
-all the submission path needs.
+Якщо зручніше через pip: `pip install -e .` ставить лише core, а це все, що потрібно
+шляху сабмішена.
 
-`make` calls whatever `python` is first on PATH. If that is not the interpreter you
-installed into, override it: `make test PY=/path/to/python` (or `PY=python3`).
+`make` викликає той `python`, який перший у PATH. Якщо це не той інтерпретатор, у який
+ви встановлювали, перевизначте: `make test PY=/path/to/python` (або `PY=python3`).
 
-Every script also takes explicit paths and runs from any directory:
+Кожен скрипт також приймає явні шляхи й працює з будь-якої директорії:
 
 ```bash
 python scripts/train.py   /any/path/train.tsv --out models/final.pkl
@@ -43,9 +45,9 @@ python scripts/validate_submission.py submission_zirochka.csv --template <benchm
 python scripts/score.py   submission_zirochka.csv --truth <labelled>.csv
 ```
 
-The seed is fixed in `ires/seed.py` (20261220) and set at the top of every entry point.
+Seed зафіксований у `ires/seed.py` (20261220) і виставляється на початку кожної точки входу.
 
-## Layout
+## Структура
 
 ```
 ├── pyproject.toml           # installable package, pinned deps, console scripts
@@ -66,63 +68,63 @@ The seed is fixed in `ires/seed.py` (20261220) and set at the top of every entry
 │   ├── train.py             # train.py <train.tsv> --model {gbm,cnn,ridge} [--out]
 │   ├── score.py             # score any submission CSV against any labelled file
 │   ├── predict.py           # the deliverable inference script
-│   ├── evaluate.py          # same CV, every model, with the raw metrics — work here
+│   ├── evaluate.py          # та сама CV, будь-яка модель, із сирими метриками — працювати тут
 │   └── validate_submission.py
 ├── notebooks/01_eda.ipynb   # recomputes in one run (Run All)
 ├── tests/
 └── data/README.md           # where to put the organizers' files
 ```
 
-Library and scripts are separated so that importing `ires` never runs argument
-parsing, and `pip install -e .` makes `import ires` work from the notebook, the
-tests and any working directory. There are no `sys.path.insert` calls anywhere.
+Бібліотека й скрипти розділені так, щоб імпорт `ires` ніколи не запускав парсинг
+аргументів, а `pip install -e .` робив `import ires` робочим і з ноутбука, і з тестів,
+і з будь-якої робочої директорії. Жодного `sys.path.insert` у дереві немає.
 
-**The organizers' data is not in this repository.** Their README states the task
-description, MPRA training data, benchmark template and scoring leaflet belong to
-Yuria-Pharm (YP Biotech). `data/` is git-ignored apart from its README.
+**Даних організаторів у цьому репозиторії немає.** У їхньому README сказано, що опис
+завдання, тренувальні дані MPRA, шаблон бенчмарка й лістівка зі скорингом належать
+Yuria-Pharm (YP Biotech). `data/` ігнорується git-ом, окрім свого README.
 
-## Results
+## Результати
 
-Grouped 5-fold `GroupKFold` on `cluster`, scored with our reimplementation of
-`Submission/scoring_leaflet.pdf`, `R_hi` recomputed on each fold (see trap 2).
+Grouped 5-fold `GroupKFold` по `cluster`, оцінено нашою реімплементацією
+`Submission/scoring_leaflet.pdf`, `R_hi` перераховано на кожному фолді (див. пастку 2).
 
-| model | S1/21 | S2/18 | S3/15 | S4/21 | total/75 |
+| модель | S1/21 | S2/18 | S3/15 | S4/21 | разом/75 |
 |---|---|---|---|---|---|
-| **`gbm`, calibrated — submission model** | 12.97 | 6.21 | 1.19 | 15.64 | **36.02** |
-| `gbm`, before calibration | 12.97 | 6.21 | 0.00 | 15.64 | 34.82 |
-| `cnn`, calibrated | 9.94 | 2.75 | 0.25 | 11.66 | 24.60 |
-| `ridge` (NT-500M frozen embeddings) | 8.81 | 2.79 | 0.00 | 10.06 | 21.66 |
-| NT-500M fine-tuned end to end, sequence only | 9.12 | 2.29 | 0.00 | 11.31 | 22.72 |
-| constant `kappa` — the leaflet's floor | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 |
+| **`gbm`, калібрована — модель для здачі** | 12.97 | 6.21 | 1.19 | 15.64 | **36.02** |
+| `gbm`, до калібрування | 12.97 | 6.21 | 0.00 | 15.64 | 34.82 |
+| `cnn`, калібрована | 9.94 | 2.75 | 0.25 | 11.66 | 24.60 |
+| `ridge` (заморожені ембединги NT-500M) | 8.81 | 2.79 | 0.00 | 10.06 | 21.66 |
+| NT-500M, дотренована end-to-end, лише послідовність | 9.12 | 2.29 | 0.00 | 11.31 | 22.72 |
+| константа `kappa` — підлога з лістівки | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 |
 
-Out-of-fold validation on training data, not a benchmark result.
+Це out-of-fold валідація на тренувальних даних, а не результат на бенчмарку.
 
-### Which script to work in
+### Яким скриптом працювати
 
-`scripts/evaluate.py` is the experiment loop: it runs the grouped CV, prints the
-points *and* the raw metrics behind them, and writes nothing. It takes `--model`, so
-every model is measured the same way:
+`scripts/evaluate.py` — цикл для експериментів: проганяє grouped CV, друкує бали **і**
+сирі метрики за ними, нічого не записує. Приймає `--model`, тож усі моделі міряються
+однаково:
 
 ```bash
 python scripts/evaluate.py data/WinOmicsHack_YP_IRES_train.tsv
 python scripts/evaluate.py data/WinOmicsHack_YP_IRES_train.tsv --model cnn
 ```
 
-`scripts/train.py` runs the same cross-validation but prints only the points. Its
-reason to exist is `--out`: it refits on all 1686 rows and freezes that model for
-submission day. The frozen model is therefore never the one that was measured — the
-CV number estimates models fitted on 4/5 of the data, and the artefact saw all of it.
+`scripts/train.py` проганяє ту саму крос-валідацію, але друкує лише бали. Його причина
+існувати — `--out`: він перетреновує модель на всіх 1686 рядках і заморожує її для дня
+здачі. Тому заморожена модель ніколи не є тією, яку виміряли: цифра CV оцінює моделі,
+навчені на 4/5 даних, а артефакт бачив усі.
 
-Both take the model's input frame from `ires.features.frame_for_model`, so a model is
-never scored on an input its author did not expect.
+Обидва беруть вхідний фрейм моделі з `ires.features.frame_for_model`, тож модель ніколи
+не оцінюється на вході, якого її автор не передбачав.
 
-### How to read a CV number
+### Як читати цифру CV
 
-The headline is the **pooled** score: every row is predicted once, by the fold that
-held it out, and the scorer runs once over all 1686. That is how the benchmark is
-scored — one file, one metric — and it is steadier than averaging five folds, because
-`mtubes` has 207 actives in total and a Spearman over ~41 of them per fold is mostly
-noise. `scripts/evaluate.py` prints two diagnostics beside it (`ires.cv.cv_report`):
+Головне число — **об'єднане (pooled)**: кожен рядок передбачений один раз, тим фолдом,
+який його не бачив, і скорер запускається один раз на всіх 1686. Саме так оцінюється
+бенчмарк — один файл, одна метрика — і це стійкіше за усереднення п'яти фолдів, бо
+`mtubes` має 207 активних усього, а Spearman по ~41 з них на фолд — переважно шум.
+`scripts/evaluate.py` друкує поряд дві діагностики (`ires.cv.cv_report`):
 
 ```
 pooled                 S1 12.97/21  S2  6.21/18  S3  0.00/15  S4 15.64/21  = 34.82/75
@@ -134,48 +136,49 @@ pooled, fold-z-scored  33.79/75   scale gap 1.04  (folds share a scale)
    hepa    fold means [-0.133, -0.052, -0.035, -0.031, -0.095]  spread 0.102 = 11% of sd
 ```
 
-**Per-fold spread is the noise floor.** The pooled score has no error bar of its own;
-the fold-to-fold standard deviation, **0.71 points**, is the scale on which to read a
-claimed gain. Several improvements recorded below (`+0.47` for the noise-band weights,
-`+0.26` for the rank blend) are at or under it. They were measured as paired
-comparisons on identical folds, which is far more sensitive than this spread suggests,
-but anything in that range wants a multi-seed check before it is believed.
+**Розкид по фолдах — це підлога шуму.** Об'єднане число не має власної похибки;
+стандартне відхилення між фолдами, **0.71 бала**, і є шкалою, в якій треба читати
+заявлений приріст. Кілька покращень, записаних нижче (`+0.47` за ваги шумної смуги,
+`+0.26` за ранговий бленд), лежать на цьому рівні або нижче. Їх міряли парним
+порівнянням на однакових фолдах, що значно чутливіше за цей розкид, але все, що
+потрапляє в цей діапазон, варто перевірити на кількох сідах, перш ніж йому вірити.
 
-**The scale gap is a flag, not a fix.** Pooling five models' outputs into one ranking
-assumes they are on a comparable scale; a systematically shifted fold would distort S1
-and S4. Re-scoring with each fold z-scored separately measures how much of the pooled
-number rests on that assumption. Here the gap is 1.04 points and fold means sit within
-11–17 % of a standard deviation, so the folds agree. Z-scoring *as the headline* is
-worse (33.79 vs 34.82): the between-fold differences in level are partly real signal,
-not drift. Watch the gap when a model trains less stably than `gbm` — the CNN is the
-obvious candidate.
+**Розрив масштабу — це прапорець, а не виправлення.** Об'єднання виходів п'яти моделей
+в одне ранжування припускає, що вони в одній шкалі; систематично зміщений фолд
+спотворив би S1 і S4. Переоцінка з окремо z-нормованим кожним фолдом вимірює, наскільки
+об'єднане число спирається на це припущення. Тут розрив 1.04 бала, а середні фолдів
+лежать у межах 11–17 % стандартного відхилення, тобто фолди узгоджені. Z-нормування
+**як головне число** гірше (33.79 проти 34.82): міжфолдові відмінності рівня — почасти
+справжній сигнал, а не дрейф. За розривом варто стежити на моделі, яка тренується менш
+стабільно за `gbm` — очевидний кандидат тут CNN.
 
-Timings: `gbm` trains in 14 s and predicts 430 rows in 0.5 s; `cnn` takes 261 s for
-all five folds on an RTX 5060 Ti. Nothing on the submission path imports torch, so a
-frozen run cannot fail for want of a GPU. Re-time on whichever machine runs the
-frozen submission.
+Час: `gbm` тренується 14 с і передбачає 430 рядків за 0.5 с; `cnn` потребує 261 с на
+всі п'ять фолдів на RTX 5060 Ti. Жоден модуль на шляху сабмішена не імпортує torch, тож
+фінальний запуск не може впасти через відсутність GPU. Переміряйте час на тій машині,
+де виконуватиметься фінальний запуск.
 
-### What the model does
+### Що робить модель
 
-1. **Features** (`ires/features.py`) — 107 deterministic sequence features: length,
-   global and positional GC, base composition and homopolymer runs, polypyrimidine
-   tracts (the PTBP1 handle in type I/II IRES), AUG placement and stop-codon density,
-   a cheap sliding-window hairpin proxy, and 1-, 2-, 3-mer frequencies. No external
-   binaries, so the frozen run cannot fail on a missing tool.
-2. **Model** (`ires/models/gbm.py`) — one LightGBM regressor per cell type on log2
-   activity, three heads on the pairwise log2 *differences*, and an actives-only head
-   per cell type added at weight 0.4. Block S4 is worth 21 points and three
-   independent regressions model it only by accident; the delta heads are worth +0.72
-   and lift the weak `mtubes`–`tcell` pair from rho 0.50 to 0.53. The actives-only
-   heads are worth +1.6 total, because S2 is scored on true actives alone and a
-   regressor fitted on a 12 %-active population barely ranks inside that minority.
-3. **Calibration** (`ires/calibrate.py`) — see trap 2.
+1. **Ознаки** (`ires/features.py`) — 107 детермінованих ознак послідовності: довжина,
+   глобальний і позиційний GC, склад основ і гомополімерні ділянки, поліпіримідинові
+   тракти (ручка для PTBP1 в IRES типів I/II), розташування AUG і щільність стоп-кодонів,
+   дешевий проксі шпильок ковзним вікном, частоти 1-, 2- і 3-мерів. Жодних зовнішніх
+   бінарників, тож фінальний запуск не впаде через відсутній інструмент.
+2. **Модель** (`ires/models/gbm.py`) — по одному регресору LightGBM на тип клітин для
+   log2-активності, три голови на попарних *різницях* log2 і голова лише на активних для
+   кожного типу клітин, додана з вагою 0.4. Блок S4 коштує 21 бал, а три незалежні
+   регресії моделюють його лише випадково; дельта-голови дають +0.72 і піднімають слабку
+   пару `mtubes`–`tcell` з rho 0.50 до 0.53. Голови лише на активних дають разом +1.6,
+   бо S2 рахується тільки на справжніх активних, а регресор, навчений на популяції з 12 %
+   активних, майже не ранжує всередині цієї меншості.
+3. **Калібрування** (`ires/calibrate.py`) — див. пастку 2.
 
-## Scoring
+## Скоринг
 
-`ires/scoring.py` is the leaflet reimplemented, and it is deliberately the one
-piece that imports no model code — it can be lifted out of this repository and
-pointed at anyone's predictions. Four jobs use it, so it takes all four shapes:
+`ires/scoring.py` — це реімплементована лістівка, і він свідомо лишається єдиною
+частиною, яка не імпортує жодного модельного коду: його можна витягти з цього
+репозиторію й нацькувати на будь-чиї передбачення. Його використовують чотири задачі,
+тому він приймає всі чотири форми:
 
 ```python
 from ires.scoring import score, score_frame, score_submission
@@ -191,184 +194,184 @@ python scripts/score.py submission_zirochka.csv --truth data/train.tsv
 python scripts/score.py sub.csv --truth truth.csv --cells hepa --json breakdown.json
 ```
 
-Three things it refuses to get wrong:
+Три речі, які він відмовляється робити неправильно:
 
-- **Rows join on `guid`, never on position.** A submission sorted differently
-  from the truth has the right shape and the right columns and would score like
-  noise. On our own data, positional matching scores **0.60** where the join
-  scores **61.51**.
-- **A subset shrinks the maximum.** The bonus model is scored on the same metrics
-  minus block 4, so `cells=("hepa",)` reports `x/18`, not `x/75`.
-- **A non-positive ratio becomes NaN, not `-inf`.** The scorer rejects such a row;
-  as `-inf` it would poison every mean it entered and the block would return a
-  number instead of excluding the row.
+- **Рядки зіставляються по `guid`, ніколи по позиції.** Сабмішен, відсортований інакше
+  за істину, має правильну форму й правильні колонки і скорувався б як шум. На наших
+  власних даних позиційне зіставлення дає **0.60** там, де join дає **61.51**.
+- **Підмножина зменшує максимум.** Бонусна модель оцінюється тими самими метриками
+  мінус блок 4, тож `cells=("hepa",)` повертає `x/18`, а не `x/75`.
+- **Недодатне відношення стає NaN, а не `-inf`.** Скорер такий рядок відхиляє; як `-inf`
+  воно отруїло б кожне середнє, куди потрапило, і блок повернув би число замість того,
+  щоб рядок виключити.
 
-## Four traps in the data
+## Чотири пастки в даних
 
-**1. `cluster` is a label leak.** Cluster ids were assigned in descending hepatocyte
-activity: Spearman(cluster_id, per-cluster mean `log2_hepa`) = **−0.997**. Used as a
-feature it moves grouped CV from 33.16 to 44.65, i.e. **+11.49 points** that would
-vanish on the benchmark. It is the CV grouping key and nothing else;
-`ires.data.FORBIDDEN_FEATURES` lists everything the model must not see.
+**1. `cluster` — це витік мітки.** Ідентифікатори кластерів присвоєно за спаданням
+активності в гепатоцитах: Spearman(cluster_id, середній по кластеру `log2_hepa`) =
+**−0.997**. Як ознака він зсуває grouped CV з 33.16 до 44.65, тобто **+11.49 бала**, які
+на бенчмарку зникнуть. Він є ключем групування для CV і нічим більше;
+`ires.data.FORBIDDEN_FEATURES` перелічує все, чого модель бачити не повинна.
 
-**2. The leaflet's `R_hi` is not reproducible from the training split.** `kappa`
-reproduces exactly (0.8518 / 1.0658 / 0.6422), but training actives give `R_hi` =
-0.6614 / 0.7677 / 0.4345 against the leaflet's 0.4911 / 0.6976 / 0.3858 — the
-benchmark's actives are tighter around `kappa`. Scoring a local fold with the leaflet
-constants reports a flat 0 on S3 and measures nothing, so
-`scoring.score(..., r_hi="fold")` recomputes it on the fold.
+**2. `R_hi` з лістівки не відтворюється з тренувального спліту.** `kappa` відтворюється
+точно (0.8518 / 1.0658 / 0.6422), але активні з тренувального набору дають `R_hi` =
+0.6614 / 0.7677 / 0.4345 проти 0.4911 / 0.6976 / 0.3858 у лістівці — активні бенчмарка
+щільніше згруповані навколо `kappa`. Оцінювання локального фолда з константами лістівки
+дає рівно 0 на S3 і нічого не вимірює, тому `scoring.score(..., r_hi="fold")`
+перераховує його на фолді.
 
-`R_hi` is *by definition* the RMSE of the constant predictor `kappa` on the scored
-actives, i.e. their standard deviation, so **S3 is scale-free** — a tighter benchmark
-does not make it easier. What earns S3 is variance-matched shrinkage, where the
-shrinkage factor is the **Pearson** correlation among actives (S2's Spearman and S3's
-Pearson diverge, because outliers among the actives drag Pearson down). The first
-point needs Pearson ≈ 0.5 against the 0.11 / 0.19 / 0.39 we have, so S3 is expensive
-rather than unreachable.
+`R_hi` *за визначенням* є RMSE константного передбачення `kappa` на оцінюваних активних,
+тобто їхнім стандартним відхиленням, тож **S3 не залежить від масштабу** — щільніший
+бенчмарк не робить його легшим. S3 заробляється стисканням із узгодженням дисперсії, де
+коефіцієнт стискання — це кореляція **Пірсона** серед активних (Spearman для S2 і Pearson
+для S3 розходяться, бо викиди серед активних тягнуть Pearson униз). Перший бал потребує
+Pearson ≈ 0.5 проти наших 0.11 / 0.19 / 0.39, тож S3 радше дорогий, ніж недосяжний.
 
-Calibration must not pay for S3 out of S4. Per-cell-type variance matching buys S3 but
-rescales the cell types against each other and loses **2.59** on S4, for a net −1.88.
-A mean shift is invariant for S1, S2 and S4; a scale shared by all three cell types is
-invariant too, since every predicted delta is multiplied by the same positive number.
-So we shift per cell type and shrink by one common lambda: **+1.19 on S3 with S1, S2
-and S4 bit-identical.** `tests/test_scoring.py` guards that invariance.
+Калібрування не повинне платити за S3 із S4. Узгодження дисперсії окремо по типах клітин
+купує S3, але перемасштабовує типи клітин один відносно одного й втрачає **2.59** на S4,
+тобто −1.88 у підсумку. Зсув середнього інваріантний для S1, S2 і S4; масштаб, спільний
+для всіх трьох типів клітин, теж інваріантний, бо кожна передбачена дельта множиться на
+те саме додатне число. Тому ми зсуваємо окремо по типах клітин, а стискаємо однією
+спільною лямбдою: **+1.19 на S3 при побітово однакових S1, S2 і S4.**
+`tests/test_scoring.py` сторожить цю інваріантність.
 
-**3. A hard length threshold.** 579 training sequences are shorter than 500 nt and
-*none* are active in `mtubes` or `tcell` (shortest active: 512 and 529 nt).
-Hepatocytes have no such threshold (390/579 active).
+**3. Жорсткий поріг за довжиною.** 579 тренувальних послідовностей коротші за 500 nt, і
+*жодна* з них не активна в `mtubes` чи `tcell` (найкоротші активні: 512 і 529 nt). У
+гепатоцитів такого порога немає (активних 390/579).
 
-**4. Most of the score is length, not biology.** This is the uncomfortable one.
+**4. Більша частина бала — це довжина, а не біологія.** Це незручна частина.
 
-| features | total/75 | hepa S1 |
+| ознаки | разом/75 | hepa S1 |
 |---|---|---|
-| `length` only | 29.06 | 5.05/7 |
-| all features **without** `length` | 24.95 | 2.47/7 |
-| all features | 33.45 | 4.99/7 |
-| 40-bin length lookup table, no sequence at all | 27.87 | 4.82/7 |
+| лише `length` | 29.06 | 5.05/7 |
+| усі ознаки **без** `length` | 24.95 | 2.47/7 |
+| усі ознаки | 33.45 | 4.99/7 |
+| таблиця з 40 кошиків за довжиною, без послідовності взагалі | 27.87 | 4.82/7 |
 
-Length alone delivers 87 % of the feature model, and for hepatocytes the other 106
-features add nothing. The dependence is not monotone — Spearman(`length`,
-`log2_hepa`) = −0.035 — while prevalence across length bins swings
-0.57 → 0.83 → 0.37 → 0.33 → 0.46 → 0.84, and the sign flips inside narrow windows. The
-same oscillation recurs independently in identified viruses (range 0.698), in
-metagenomic sequences (0.554) and within Picornaviridae alone (0.33 → 0.93), while GC
-and MFE/nt stay flat across bins. Length also has discrete spikes (245 sequences at
-725–750 nt, 64 at exactly 1000). That pattern reads as a library-design or batch effect
-indexed by length, not as biology.
+Сама лише довжина дає 87 % від моделі на ознаках, а для гепатоцитів решта 106 ознак не
+додає нічого. Залежність не монотонна — Spearman(`length`, `log2_hepa`) = −0.035 — тоді
+як частка активних по кошиках довжини гуляє 0.57 → 0.83 → 0.37 → 0.33 → 0.46 → 0.84, а
+знак перевертається всередині вузьких вікон. Та сама осциляція незалежно повторюється
+в ідентифікованих вірусів (розмах 0.698), у метагеномних послідовностей (0.554) і
+всередині самих лише Picornaviridae (0.33 → 0.93), тоді як GC і MFE/nt по кошиках
+лишаються рівними. Довжина має ще й дискретні піки (245 послідовностей на 725–750 nt, 64
+рівно на 1000). Така картина читається як ефект дизайну бібліотеки або батчу, індексований
+довжиною, а не як біологія.
 
-We keep length: dropping it costs 8.5 points, and the benchmark is a uniform ~21 %
-sample of clusters from the same assay, so the pattern will almost certainly carry
-over. But the honest answer to "what has the model learned about IRES" is nearer
-**24.95 than 36.02**, and a model that is largely a length lookup will not generalise
-to the metagenomic screening the task actually asks for.
+Довжину ми лишаємо: без неї втрачається 8.5 бала, а бенчмарк — це рівномірна вибірка
+близько 21 % кластерів із того самого експерименту, тож закономірність майже напевно
+перенесеться. Але чесна відповідь на питання «що модель дізналася про IRES» ближча до
+**24.95, ніж до 36.02**, і модель, яка значною мірою є таблицею за довжиною, не
+узагальниться на метагеномний скринінг, якого завдання насправді й вимагає.
 
-## Limitations and failure modes
+## Обмеження й режими відмови
 
-- **Compact IRES.** The model will learn "short = dead" for two of three cell types. If
-  the benchmark contains compact CrPV-like IRES (~190 nt) we miss them. Any new
-  feature is checked under length control.
-- **The 88 rows without a hepatocyte measurement are not missing at random.** 52/88
-  (59 %) are active in both other cell types against 132/1598 (8 %) of complete rows,
-  and 86/88 are Picornaviridae. The reason for the missingness is unknown. We mask the
-  missing label and keep the row: dropping these 5.2 % of rows costs **1.96 points**,
-  because they hold 54/207 mtubes and 70/300 tcell positives.
-- **The assay noise band is label noise.** 40 mtubes, 32 tcell and 167 hepa rows have
-  |log2| ≤ `R_lo` = 0.1247, inside the assay's own floor, yet scoring labels them by
-  sign alone. Down-weighting them to 0.2 is worth **+0.47** (flat from 0.1 to 0.2);
-  dropping them outright is worse (+0.22).
-- **S2 is where the headroom is** (6.21 of 18). Spearman among actives is 0.08 / 0.21 /
-  0.43: within the active set the model barely ranks.
-- **Sequence models do not help, and we tested that properly.** The CNN and frozen
-  NT-500M embeddings both lose by ~12 points, and concatenating the embeddings to the
-  tabular features makes things *worse* (33.08 → 32.02); a rank-level blend buys at most
-  +0.26, inside seed noise. The strongest version of the objection — that a frozen
-  encoder is the wrong test — was then checked directly: a full end-to-end fine-tune of
-  NT-500M (3 epochs, grouped 5-fold, backbone lr 1e-5) **with no length input at all**
-  scores **22.72**, against **24.95** for the 106 handcrafted features with length
-  likewise removed. A 500M-parameter genomic foundation model, fully fine-tuned, extracts
-  slightly *less* from the sequence than the handcrafted features do. 1686 rows over 1522
-  independent clusters is simply too little, and the dominant predictor is not in the
-  sequence. The two baselines are kept in `ires/models/` so this stays reproducible
-  instead of becoming folklore.
+- **Компактні IRES.** Модель вивчить «короткий = мертвий» для двох типів клітин із трьох.
+  Якщо в бенчмарку є компактні IRES типу CrPV (~190 nt), ми їх пропустимо. Кожну нову
+  ознаку перевіряємо з контролем за довжиною.
+- **88 рядків без вимірювання в гепатоцитах пропущені не випадково.** 52/88 (59 %) активні
+  в обох інших типах клітин проти 132/1598 (8 %) серед повних рядків, і 86/88 —
+  Picornaviridae. Причина пропусків невідома. Ми маскуємо відсутню мітку й лишаємо рядок:
+  викидання цих 5.2 % рядків коштує **1.96 бала**, бо в них лежать 54/207 позитивів
+  mtubes і 70/300 позитивів tcell.
+- **Смуга шуму експерименту — це шум у мітках.** 40 рядків mtubes, 32 tcell і 167 hepa
+  мають |log2| ≤ `R_lo` = 0.1247, тобто всередині власної підлоги експерименту, а скоринг
+  все одно мітить їх лише за знаком. Зниження їхньої ваги до 0.2 дає **+0.47** (рівно від
+  0.1 до 0.2); викидання взагалі гірше (+0.22).
+- **Запас лежить у S2** (6.21 з 18). Spearman серед активних — 0.08 / 0.21 / 0.43: усередині
+  активного набору модель майже не ранжує.
+- **Послідовнісні моделі не допомагають, і ми перевірили це як слід.** CNN і заморожені
+  ембединги NT-500M обидва програють близько 12 балів, а приєднання ембедингів до
+  табличних ознак робить *гірше* (33.08 → 32.02); блендинг на рівні рангів дає щонайбільше
+  +0.26, тобто в межах шуму seed-а. Найсильніше заперечення — що заморожений енкодер є
+  некоректною перевіркою — потім перевірили прямо: повне дотренування NT-500M end-to-end
+  (3 епохи, grouped 5-fold, lr бекбона 1e-5) **узагалі без подачі довжини** дає **22.72**
+  проти **24.95** у 106 рукотворних ознак із так само прибраною довжиною. Геномна
+  foundation-модель на 500M параметрів, дотренована повністю, витягує з послідовності
+  трохи *менше*, ніж рукотворні ознаки. 1686 рядків на 1522 незалежні кластери — цього
+  просто замало, а домінантний предиктор лежить не в послідовності. Обидва бейзлайни
+  лишаються в `ires/models/`, щоб цей результат можна було відтворити, а не переказувати
+  як фольклор.
 
-  One detail worth keeping, though: that fine-tune earns **11.31 of 21 on block 4** from
-  sequence alone. The sequence carries real information about how cell types *differ*,
-  even while it says little about absolute activity (hepa S1 only 1.97/7). If there is
-  headroom anywhere in a sequence model, it is in S4, not S1-S3.
-- **Taxonomy is inferred, not sourced**, per the organizers, so it is not used — and it
-  will not be present on the benchmark.
-- **The extension RNA-seq is one study per cell type**, so cell type and study are
-  confounded, and as constant per-cell columns it cannot contribute to S4 at all. It
-  does explain the hepa anomaly biologically — hnRNP A1, a repressor, is near absent in
-  hepatocytes (17 CPM vs 452 myotubes, 1100 T cells) while PCBP2, PCBP1 and PTBP1 are
-  all up 2–3× — but that is a presentation argument, not a feature.
-- **A reporter benchmark does not establish efficacy in a therapeutic circular RNA.**
+  Одна деталь усе ж варта того, щоб її зберегти: це дотренування бере **11.31 з 21 на
+  блоці 4**, маючи на вході лише послідовність. Послідовність несе справжню інформацію
+  про те, *чим типи клітин відрізняються*, навіть коли майже нічого не каже про абсолютну
+  активність (hepa S1 — лише 1.97/7). Якщо запас у послідовнісної моделі десь і є, то він
+  у S4, а не в S1–S3.
+- **Таксономія виведена, а не взята з джерела**, за словами організаторів, тому вона не
+  використовується — і на бенчмарку її не буде.
+- **Розширювальний RNA-seq — це одне дослідження на тип клітин**, тож тип клітин і
+  дослідження сплутані, а як сталі колонки на тип клітин він узагалі не може зробити внесок
+  у S4. Він справді пояснює аномалію hepa біологічно — hnRNP A1, репресор, майже відсутній
+  у гепатоцитах (17 CPM проти 452 у міотубах і 1100 у T-клітинах), тоді як PCBP2, PCBP1 і
+  PTBP1 усі підняті у 2–3 рази — але це аргумент для презентації, а не ознака.
+- **Репортерний бенчмарк не доводить ефективності в терапевтичній кільцевій РНК.**
 
-## Tests
+## Тести
 
-`make test` — 35 tests, no organizers' data and no network, a few seconds.
+`make test` — 35 тестів, без даних організаторів і без мережі, кілька секунд.
 
-`tests/test_scoring.py` guards the scoring invariants: the constant baseline must
-score exactly 0, a perfect prediction exactly 75, a shared positive rescaling must
-leave S1/S2/S4 untouched, and `cluster` must stay in `FORBIDDEN_FEATURES`. It also
-pins the universal scorer: rows join on `guid` and never on position, a single-cell
-subset drops block 4 instead of scoring it, and a rejected ratio becomes NaN rather
-than `-inf`.
+`tests/test_scoring.py` сторожить інваріанти скорингу: константний бейзлайн має давати
+рівно 0, ідеальне передбачення — рівно 75, спільне додатне перемасштабування має лишати
+S1/S2/S4 незмінними, а `cluster` має лишатися в `FORBIDDEN_FEATURES`. Він також пінить
+універсальний скорер: рядки з'єднуються по `guid` і ніколи по позиції, підмножина з
+одного типу клітин відкидає блок 4 замість того, щоб його оцінювати, а відхилене
+відношення стає NaN, а не `-inf`.
 
-`tests/test_inference_roundtrip.py` drives train → freeze → predict → validate on
-synthetic data, because that chain is what runs once, under time pressure, on an
-unseen benchmark. It also checks that the validator actually rejects a zero ratio.
+`tests/test_cv_report.py` сторожить діагностики: об'єднаний бал має лишатися бітово
+тотожним тому, що повертав `cv_score` до їхньої появи, кожен рядок має нести рівно один
+id фолда, а прапорець масштабу має розширюватися, коли предикти одного фолда навмисно
+зсунути — прапорець, який не може спрацювати, не є прапорцем.
 
-`tests/test_cv_report.py` guards the diagnostics: the pooled score must stay bit-equal
-to what `cv_score` returned before they existed, every row must carry exactly one fold
-id, and the scale flag must widen when one fold's predictions are deliberately shifted — 
-a flag that cannot fire is not a flag.
+`tests/test_inference_roundtrip.py` проганяє тренування → заморозку → передбачення →
+валідацію на синтетичних даних, бо саме цей ланцюг виконується один раз, під тиском часу,
+на небаченому бенчмарку. Він також перевіряє, що валідатор справді відхиляє нульове
+відношення.
 
-`tests/test_environment.py` checks the deliverables themselves: that the core pins in
-`pyproject.toml`, `environment.yml` and `requirements.txt` are identical, that
-`environment.yml` installs the package, that the seed is fixed and set in every entry point,
-and that the submission columns still match the organizers' format. Three dependency files
-that must agree is three chances to edit one and forget the others.
+`tests/test_environment.py` перевіряє самі вимоги до здачі: що core-піни в
+`pyproject.toml`, `environment.yml` і `requirements.txt` однакові, що `environment.yml`
+встановлює пакет, що seed зафіксований і виставляється в кожній точці входу, і що колонки
+сабмішена досі відповідають формату організаторів. Три файли залежностей, які мусять
+збігатися, — це три шанси змінити один і забути інші.
 
-## Environments
+## Середовища
 
-`environment.yml` and `pyproject.toml` pin the laptop environment the headline numbers were measured in
-(python 3.12, CPU-only torch 2.9.1 in the `nn` extra). Install extras only if you
-want the sequence baselines (`.[nn]`) or the notebook (`.[notebook]`).
+`environment.yml` і `pyproject.toml` фіксують середовище ноутбука, в якому вимірювалися
+основні числа (python 3.12, torch 2.9.1 лише для CPU в екстрі `nn`). Ставте екстри лише
+якщо потрібні послідовнісні бейзлайни (`.[nn]`) або ноутбук (`.[notebook]`).
 
-Second verified environment (main PC, RTX 5060 Ti, sm_120): python 3.10.16,
+Друге перевірене середовище (основний ПК, RTX 5060 Ti, sm_120): python 3.10.16,
 numpy 2.1.3, pandas 2.3.3, scikit-learn 1.7.2, scipy 1.15.2, lightgbm 4.7.0,
-torch 2.11.0+cu128, transformers 5.20.2. The `gbm` total there is 36.02 against the
-laptop's 35.85 — library-version noise, not a change in method.
+torch 2.11.0+cu128, transformers 5.20.2. `gbm` там дає 36.02 проти 35.85 на ноутбуці —
+це шум версій бібліотек, а не зміна методу.
 
-## Changelog
+## Журнал змін
 
-Changes on the `experiments` branch, branched from `main` at `fcd9f76` and merged with
-`main` at `295bc59` (the universal scorer and the fine-tune result). Neither touches
-the model, the features or the submission path: `gbm` scores the same 34.82/75 raw and
-36.02/75 calibrated before and after, and the tests pin that. The two lines of work are
-disjoint — `scoring.py` is his, `cv.py` is this branch's — so the only merge conflict
-was in this file.
+Зміни гілки `experiments`, відгалуженої від `main` на `fcd9f76` і злитої з `main` на
+`99f6dad` (універсальний скорер, результат дотренування, переклад README). Жодна з них
+не торкається моделі, ознак чи шляху сабмішена: `gbm` дає ті самі 34.82/75 до
+калібрування і 36.02/75 після, і тести це пінять. Напрямки робіт не перетинаються —
+`scoring.py` його, `cv.py` цієї гілки — тож єдиний конфлікт злиття був у цьому файлі.
 
-**Measurement diagnostics beside the pooled score** (`ires/cv.py`,
-`scripts/evaluate.py`, `tests/test_cv_report.py`). The pooled out-of-fold score stays
-the headline, but it carried no error bar and silently assumed the five folds share a
-scale. `cv_report` now also reports the per-fold spread — **0.71 points for `gbm`**,
-which is the floor under which a claimed gain is not measurable here — and a scale
-flag, the gap between the pooled score and the same score with each fold z-scored
-separately. The gap is 1.04 and fold means sit within 11–17 % of a standard deviation,
-so the folds agree. Z-scoring as the headline is worse (33.79 vs 34.82), so this is a
-flag, not a fix. `oof_predictions` keeps its signature; `with_folds` is opt-in. See
-*How to read a CV number*.
+**Діагностики вимірювання поряд з об'єднаним балом** (`ires/cv.py`,
+`scripts/evaluate.py`, `tests/test_cv_report.py`). Об'єднаний out-of-fold бал лишається
+головним числом, але він не мав похибки й мовчки припускав, що п'ять фолдів в одній
+шкалі. Тепер `cv_report` звітує ще й розкид по фолдах — **0.71 бала для `gbm`**, тобто
+підлогу, нижче якої заявлений приріст тут не вимірюється, — і прапорець масштабу,
+розрив між об'єднаним балом і тим самим балом з окремо z-нормованим кожним фолдом.
+Розрив 1.04, середні фолдів у межах 11–17 % стандартного відхилення, тобто фолди
+узгоджені. Z-нормування як головне число гірше (33.79 проти 34.82), тому це прапорець,
+а не виправлення. `oof_predictions` зберігає свою сигнатуру; `with_folds` — опційний.
+Див. *Як читати цифру CV*.
 
-**`evaluate.py` measures any model** (`scripts/evaluate.py`, `ires/features.py`,
-`scripts/train.py`). It was hard-coded to `IresModel`, so anything but `gbm` had to go
-through `train.py`, which prints points alone — and points are clipped, so S3 reads
-0.00 whether the RMSE is 2.07 or 0.70. The raw metrics were missing exactly where they
-are most needed: on a model that is new or broken. `evaluate.py` now takes `--model`,
-and rejects `--delta-weight`/`--actives-weight` for models that have no such knobs
-instead of ignoring them. The choice of input frame moved out of `train.py` into
-`ires.features.frame_for_model`, so both scripts read it from one place rather than
-from two copies that can drift.
+**`evaluate.py` міряє будь-яку модель** (`scripts/evaluate.py`, `ires/features.py`,
+`scripts/train.py`). Він був жорстко прив'язаний до `IresModel`, тож усе, крім `gbm`,
+доводилося ганяти через `train.py`, який друкує лише бали — а бали обрізані, тож S3
+показує 0.00 і при RMSE 2.07, і при 0.70. Сирих метрик бракувало саме там, де вони
+найпотрібніші: на моделі, яка нова або зламана. Тепер `evaluate.py` приймає `--model`
+і відхиляє `--delta-weight`/`--actives-weight` для моделей, у яких таких ручок немає,
+замість того щоб їх ігнорувати. Вибір вхідного фрейму переїхав із `train.py` в
+`ires.features.frame_for_model`, тож обидва скрипти читають його з одного місця, а не
+з двох копій, які можуть розійтися.
 
-This branch adds 8 tests; with the 8 that came from `main`, the suite is 19 → 35.
+Ця гілка додає 8 тестів; разом з 8, що прийшли з `main`, набір зріс 19 → 35.
