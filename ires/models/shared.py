@@ -29,8 +29,28 @@ So `shared_cells` is the experiment, not a setting with a known answer:
     "all"   the same correction applied to all three
     "none"  falls back to gbm's per-cell behaviour, as a control
 
-`MODEL` defaults to "pool". Whether either beats the 0.71-point noise floor is
-what the run decides; nothing in the reasoning above guarantees it does.
+**Measured, and it does not clear the floor.** Swept against the 36.02 baseline:
+
+    variant          S1      S2     S3     S4    total   rho m/t/h
+    none  w=0.4    12.97   6.21   1.19  15.64   36.02   0.160/0.349/0.526
+    pool  w=0.6    12.92   6.41   1.28  15.70   36.32   0.188/0.347/0.534
+    pool  w=0.8    12.79   6.61   1.40  15.42   36.22   0.194/0.369/0.538
+    pool  w=1.0    12.63   6.76   1.49  15.09   35.97   0.206/0.381/0.540
+    all   w=0.4    12.82   4.75   0.59  16.03   34.19   0.177/0.318/0.297
+    all   w=0.8    12.34   4.59   0.55  16.03   33.50   0.194/0.369/0.201
+
+Best is +0.30 at `pool w=0.6`, inside the 0.71 noise floor. Two things in that
+table are worth keeping anyway.
+
+The algebra holds exactly: under "all", S4 reads 16.03 at both weights -- the
+same value the knob gives at `actives_weight=0`. Every pairwise difference is
+untouched, as predicted. It buys nothing because the correction is an
+mtubes/tcell score and `hepa` is ruined by it, 0.526 -> 0.297 -> 0.201.
+
+Under "pool", `mtubes` rank rises monotonically with the weight, 0.160 ->
+0.206, which is the best `mtubes` number measured on this feature set. S4 pays
+for all of it. That is the shape of every result here: we are moving the same
+information between blocks, not adding any.
 """
 from __future__ import annotations
 
@@ -105,6 +125,20 @@ class SharedActivesModel(IresModel):
         )
         raw = self.shared_model_.predict(X)
         self.shared_stats_ = (float(raw.mean()), float(raw.std()) or 1.0)
+
+        # A cell type outside `_targets()` must keep gbm's own per-cell head.
+        # Dropping it instead cost `hepa` 0.526 -> 0.462 of rank in the first
+        # sweep -- a measurement of a bug, not of the idea being tested.
+        for cell in CELLS:
+            if cell in self._targets():
+                continue
+            t = np.asarray(y[cell], float)
+            m = np.isfinite(t) & (t > 0)
+            mdl = LGBMRegressor(**params).fit(
+                X[m], t[m], sample_weight=_sample_weights(t[m]))
+            self.actives_models_[cell] = mdl
+            own = mdl.predict(X)
+            self.actives_stats_[cell] = (float(own.mean()), float(own.std()) or 1.0)
         return self
 
     def _add_actives(self, X: pd.DataFrame, out: dict[str, np.ndarray]) -> dict[str, np.ndarray]:
@@ -114,8 +148,14 @@ class SharedActivesModel(IresModel):
             return out
         mu, sd = self.shared_stats_
         z = (self.shared_model_.predict(X) - mu) / sd
-        for cell in self._targets():
-            out[cell] = out[cell] + self.actives_weight * z
+        targets = self._targets()
+        for cell in CELLS:
+            if cell in targets:
+                out[cell] = out[cell] + self.actives_weight * z
+            else:
+                own_mu, own_sd = self.actives_stats_[cell]
+                own = (self.actives_models_[cell].predict(X) - own_mu) / own_sd
+                out[cell] = out[cell] + self.actives_weight * own
         return out
 
 
