@@ -26,7 +26,7 @@ from ires.cv import cv_report
 from ires.data import CELLS, load_train
 from ires.features import frame_for_model
 from ires.models import MODELS, build
-from ires.scoring import LEAFLET_KAPPA, score
+from ires.scoring import BONUS_POINTS, LEAFLET_KAPPA, score
 from ires.seed import set_global_seed
 
 
@@ -40,7 +40,7 @@ def main() -> int:
                     help="gbm only; default is the configured 0.4")
     ap.add_argument("--splits", type=int, default=5)
     ap.add_argument("--only-cell", choices=CELLS, default=None,
-                    help="bonus task: fit and score one cell type only (18 points, "
+                    help="bonus task: fit and score one cell type only (9 points, "
                          "no S4). The other cell types' labels never reach the model.")
     ap.add_argument("--out", default=None, help="write the OOF predictions here (.npz)")
     args = ap.parse_args()
@@ -51,6 +51,8 @@ def main() -> int:
 
     seed = set_global_seed()
     cells = (args.only_cell,) if args.only_cell else CELLS
+    # The bonus pays 3/3/3 for one cell type, not the main task's 7/6/5.
+    points = BONUS_POINTS if args.only_cell else None
     df = load_train(args.train)
     y = {c: df[f"log2_{c}"].astype(float).to_numpy() for c in cells}
 
@@ -69,15 +71,16 @@ def main() -> int:
     if overrides:
         print("overrides: " + ", ".join(f"{k}={v}" for k, v in overrides.items()))
     if args.only_cell:
-        print(f"BONUS MODE: {args.only_cell} only, 18 points on offer, S4 not scored")
+        print(f"BONUS MODE: {args.only_cell} only, 9 points on offer "
+              f"(3 per block), S4 not scored")
 
     n = len(df)
     const = {c: np.full(n, LEAFLET_KAPPA[c]) for c in cells}
-    print(f"constant kappa floor   {score(y, const, r_hi='fold', cells=cells)}")
+    print(f"constant kappa floor   {score(y, const, r_hi='fold', cells=cells, points=points)}")
 
     t0 = time.time()
     rep, oof, _ = cv_report(X, y, df["cluster"].to_numpy(), factory,
-                            n_splits=args.splits, cells=cells)
+                            n_splits=args.splits, cells=cells, points=points)
     print(f"grouped CV   [{time.time() - t0:.0f}s]")
     print(rep)
 
@@ -91,7 +94,8 @@ def main() -> int:
         centers, lam = fit_single_cell_calibration(oof, y, args.only_cell)
     else:
         centers, lam = fit_calibration(oof, y)
-    cal = score(y, apply_calibration(oof, centers, lam, cells), r_hi="fold", cells=cells)
+    cal = score(y, apply_calibration(oof, centers, lam, cells), r_hi="fold",
+                cells=cells, points=points)
     print(f"calibrated (as submitted)  {cal}   lambda={lam}")
 
     for k, v in rep.pooled.detail.items():

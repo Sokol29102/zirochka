@@ -255,3 +255,25 @@ def test_single_cell_score_is_out_of_18_not_75():
     s = score(y, p, cells=("hepa",))
     assert s.max_total == 18
     assert not s.s4_scored and s.s4 == 0.0
+
+
+def test_bonus_weights_are_not_the_main_weights_halved():
+    """The bonus pays 3/3/3, the main task 7/6/5. Halving the main total is
+    close enough to look right and wrong enough to misreport the score, so the
+    weights are a parameter rather than a division."""
+    from ires.scoring import BONUS_POINTS, MAIN_POINTS, score
+
+    rng = np.random.default_rng(3)
+    truth = rng.normal(0.3, 1.0, 200)
+    pred = truth + rng.normal(0, 0.8, 200)
+    y, p = {"hepa": truth}, {"hepa": pred}
+
+    main = score(y, p, cells=("hepa",), points=MAIN_POINTS)
+    bonus = score(y, p, cells=("hepa",), points=BONUS_POINTS)
+
+    assert main.max_total == 18 and bonus.max_total == 9
+    # Same blocks, same predictions, different weights -- so halving the main
+    # total does NOT reproduce the bonus total.
+    assert abs(bonus.total - main.total / 2) > 1e-6
+    for got, want in ((bonus.s1, 3.0), (bonus.s2, 3.0), (bonus.s3, 3.0)):
+        assert got <= want + 1e-9

@@ -24,7 +24,7 @@ from ires.cv import oof_predictions
 from ires.data import CELLS, load_train
 from ires.features import frame_for_model
 from ires.models import MODELS, build
-from ires.scoring import score
+from ires.scoring import BONUS_POINTS, score
 from ires.seed import SEED, set_global_seed
 
 
@@ -42,6 +42,8 @@ def main() -> int:
 
     set_global_seed()
     cells = (args.only_cell,) if args.only_cell else CELLS
+    # The bonus pays 3/3/3 for one cell type, not the main task's 7/6/5.
+    points = BONUS_POINTS if args.only_cell else None
     df = load_train(args.train)
     y = {c: df[f"log2_{c}"].astype(float).to_numpy() for c in cells}
     X = frame_for_model(df, args.model)
@@ -58,9 +60,10 @@ def main() -> int:
           + (f"  BONUS: {args.only_cell} only" if args.only_cell else ""))
     print(f"calibration: lambda={lam}, centers=" +
           ", ".join(f"{c}={centers[c]:.3f}" for c in cells))
-    print("grouped CV, raw        ", score(y, oof, cells=cells))
+    print("grouped CV, raw        ", score(y, oof, cells=cells, points=points))
     print("grouped CV, calibrated ",
-          score(y, apply_calibration(oof, centers, lam, cells), cells=cells))
+          score(y, apply_calibration(oof, centers, lam, cells),
+                cells=cells, points=points))
     print(f"[{time.time() - t0:.0f}s]")
 
     if args.out:

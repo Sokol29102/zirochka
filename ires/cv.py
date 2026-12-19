@@ -121,21 +121,25 @@ class CvReport:
 
 def cv_report(X, y, groups, model_factory, n_splits: int = 5,
               r_hi: str = "fold",
-              cells: tuple[str, ...] | None = None) -> tuple[CvReport, dict[str, np.ndarray], np.ndarray]:
+              cells: tuple[str, ...] | None = None,
+              points: tuple[float, float, float] | None = None
+              ) -> tuple[CvReport, dict[str, np.ndarray], np.ndarray]:
     """Pooled score plus the two diagnostics. Returns (report, oof, fold_id)."""
     cells = tuple(cells) if cells is not None else CELLS
     oof, fold_id = oof_predictions(X, y, groups, model_factory, n_splits,
                                    with_folds=True, cells=cells)
-    rep = CvReport(pooled=score(y, oof, r_hi=r_hi, cells=cells))
+    rep = CvReport(pooled=score(y, oof, r_hi=r_hi, cells=cells, points=points))
 
     for k in range(n_splits):
         m = fold_id == k
         if not m.any():
             continue
         rep.per_fold.append(score({c: np.asarray(y[c], float)[m] for c in cells},
-                                  {c: oof[c][m] for c in cells}, r_hi=r_hi, cells=cells))
+                                  {c: oof[c][m] for c in cells}, r_hi=r_hi,
+                                  cells=cells, points=points))
 
-    rep.pooled_zscored = score(y, zscore_by_fold(oof, fold_id), r_hi=r_hi, cells=cells)
+    rep.pooled_zscored = score(y, zscore_by_fold(oof, fold_id), r_hi=r_hi,
+                               cells=cells, points=points)
 
     for c in cells:
         means = [float(np.nanmean(oof[c][fold_id == k])) for k in range(n_splits)]

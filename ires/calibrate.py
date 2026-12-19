@@ -23,7 +23,7 @@ from __future__ import annotations
 import numpy as np
 
 from .data import CELLS
-from .scoring import LEAFLET_KAPPA, score
+from .scoring import BONUS_POINTS, LEAFLET_KAPPA, score
 
 LAMBDA_GRID = (1.0, 0.8, 0.6, 0.5, 0.4, 0.3, 0.25, 0.2, 0.15, 0.1, 0.05)
 
@@ -41,8 +41,15 @@ def apply_calibration(pred: dict[str, np.ndarray], centers: dict[str, float],
 
 def fit_calibration(oof: dict[str, np.ndarray], y: dict[str, np.ndarray],
                     grid=LAMBDA_GRID,
-                    cells: tuple[str, ...] | None = None) -> tuple[dict[str, float], float]:
-    """Centers are the OOF mean over true actives; lambda is picked on total score."""
+                    cells: tuple[str, ...] | None = None,
+                    points: tuple[float, float, float] | None = None
+                    ) -> tuple[dict[str, float], float]:
+    """Centers are the OOF mean over true actives; lambda is picked on total score.
+
+    `points` matters here and is not presentation: lambda is chosen by maximising
+    the total, so the weights decide the trade between S3 (which lambda moves)
+    and S1/S2 (which it does not). Scoring the bonus on the main task's 7/6/5
+    can therefore pick a different lambda than the 3/3/3 it is really paid on."""
     cells = tuple(cells) if cells is not None else CELLS
     centers = {}
     for c in cells:
@@ -50,7 +57,8 @@ def fit_calibration(oof: dict[str, np.ndarray], y: dict[str, np.ndarray],
         centers[c] = float(np.asarray(oof[c])[a].mean())
     best_lam, best = 1.0, -np.inf
     for lam in grid:
-        s = score(y, apply_calibration(oof, centers, lam, cells), cells=cells).total
+        s = score(y, apply_calibration(oof, centers, lam, cells),
+                  cells=cells, points=points).total
         if s > best:
             best, best_lam = s, lam
     return centers, best_lam
@@ -69,7 +77,8 @@ def fit_single_cell_calibration(oof: dict[str, np.ndarray], y: dict[str, np.ndar
     """Calibration for the bonus specialist: shift onto kappa_c, then pick the
     scale on this cell type's three blocks alone. Returns (centers, lambdas) in
     the per-cell form `apply_calibration` accepts."""
-    centers, lam = fit_calibration(oof, y, grid=grid, cells=(cell,))
+    centers, lam = fit_calibration(oof, y, grid=grid, cells=(cell,),
+                                   points=BONUS_POINTS)
     return centers, {cell: lam}
 
 
