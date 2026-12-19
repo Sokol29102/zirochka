@@ -15,7 +15,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import numpy as np
 import pandas as pd
-from lightgbm import LGBMRegressor
+from lightgbm import LGBMClassifier, LGBMRegressor
 
 from scipy.stats import norm, rankdata
 
@@ -71,6 +71,27 @@ ACTIVES_PARAMS = {
 NOISE_BAND_WEIGHT = 0.2
 
 
+# Hepatocytes are a different estimation problem from the other two cell types,
+# and the organizers allow a different model per cell type. Prevalence there is
+# 0.560 against 0.123 and 0.178 -- a balanced problem, not a rare-event one --
+# the target sd is 1.10 against 2.71 and 2.81, no feature reaches |rho| 0.2, the
+# correlation with the other two cell types is negative, and neither the length
+# threshold nor the Yn-Xm-AUG motif applies. A regressor minimising squared
+# error on a tight target is the wrong estimator for its detection block, so
+# hepa gets a classifier of its own, fitted on the sign of its label, and its
+# standardised logit is added to hepa's prediction alone.
+#
+# The obvious first guess -- that so little univariate signal means hepa wants
+# LESS capacity -- was measured and is wrong: num_leaves 15 / 7 / 31-with-
+# reg_lambda-20 all lose (-0.27 / -0.35 / -0.15 total), monotonically and on
+# every paired partition. Its signal is in interactions, not in main effects.
+HEPA_CLF_PARAMS = {
+    **{k: v for k, v in PARAMS.items() if k not in ("num_leaves", "n_estimators")},
+    "n_estimators": 400,
+    "num_leaves": 31,
+}
+
+
 def _sample_weights(target: np.ndarray) -> np.ndarray:
     w = np.ones(len(target))
     w[np.isfinite(target) & (np.abs(target) <= R_LO)] = NOISE_BAND_WEIGHT
@@ -116,6 +137,11 @@ class IresModel:
     actives_stat_splits: int = 3
     rank_targets: bool = False
     delta_objective: str | None = None
+    #: Reconciliation share for hepa alone. None follows `delta_weight`; 0
+    #: leaves hepa's number to its own head entirely.
+    hepa_delta_weight: float | None = None
+    #: Weight of the hepa detection classifier's standardised logit. 0 disables it.
+    hepa_classifier_weight: float = 0.0
 
     def __post_init__(self) -> None:
         self.params_ = {**PARAMS, **(self.params or {})}
@@ -126,6 +152,8 @@ class IresModel:
         # Standardisation fitted at training time, so a prediction never depends
         # on which other rows happen to be in the same benchmark file.
         self.actives_stats_: dict[str, tuple[float, float]] = {}
+        self.hepa_clf_: LGBMClassifier | None = None
+        self.hepa_clf_stats_: tuple[float, float] = (0.0, 1.0)
 
     def fit(self, X: pd.DataFrame, y: dict[str, np.ndarray]) -> "IresModel":
         for cell in CELLS:
@@ -158,12 +186,27 @@ class IresModel:
                 self.actives_models_[cell] = mdl
                 self._fitting_cell_ = cell
                 self.actives_stats_[cell] = self._actives_stats(X, m, t, w)
+        if self.hepa_classifier_weight > 0:
+            t = np.asarray(y["hepa"], float)
+            m = np.isfinite(t)
+            # The sign is the label the detection block reads, so the classifier
+            # is fitted on it directly, at full weight: down-weighting the noise
+            # band would be down-weighting precisely the rows whose sign is the
+            # question. The noise band is handled by the regression heads.
+            self.hepa_clf_ = LGBMClassifier(**HEPA_CLF_PARAMS).fit(
+                X[m], (t[m] > 0).astype(int))
+            lg = self._hepa_logit(X)
+            self.hepa_clf_stats_ = (float(lg.mean()), float(lg.std()) or 1.0)
         return self
+
+    def _hepa_logit(self, X: pd.DataFrame) -> np.ndarray:
+        p = np.clip(self.hepa_clf_.predict_proba(X)[:, 1], 1e-6, 1 - 1e-6)
+        return np.log(p / (1 - p))
 
     def predict(self, X: pd.DataFrame) -> dict[str, np.ndarray]:
         direct = {c: self.cell_models_[c].predict(X) for c in CELLS}
         if self.delta_weight <= 0:
-            return self._add_actives(X, direct)
+            return self._add_hepa_clf(X, self._add_actives(X, direct))
         # Reconcile: keep the mean level from the direct heads, but let the
         # delta heads set the spread between cell types.
         deltas = {p: self.delta_models_[p].predict(X) for p in PAIRS}
@@ -175,9 +218,13 @@ class IresModel:
             "tcell": (-deltas[("mtubes", "tcell")] + deltas[("tcell", "hepa")]) / 3,
             "hepa": (-deltas[("mtubes", "hepa")] - deltas[("tcell", "hepa")]) / 3,
         }
-        w = self.delta_weight
-        out = {c: (1 - w) * direct[c] + w * (level + offs[c]) for c in CELLS}
-        return self._add_actives(X, out)
+        out = {}
+        for c in CELLS:
+            w = self.delta_weight
+            if c == "hepa" and self.hepa_delta_weight is not None:
+                w = self.hepa_delta_weight
+            out[c] = (1 - w) * direct[c] + w * (level + offs[c])
+        return self._add_hepa_clf(X, self._add_actives(X, out))
 
     def _actives_stats(self, X: pd.DataFrame, m: np.ndarray, t: np.ndarray,
                        w: np.ndarray) -> tuple[float, float]:
@@ -214,4 +261,21 @@ class IresModel:
             mu, sd = self.actives_stats_[c]
             z = (self.actives_models_[c].predict(X) - mu) / sd
             out[c] = out[c] + self.actives_weight * z
+        return out
+
+    def _add_hepa_clf(self, X: pd.DataFrame,
+                      out: dict[str, np.ndarray]) -> dict[str, np.ndarray]:
+        """Add the hepa detection classifier's standardised logit to hepa alone.
+
+        Every block reads the same one number per cell type, so this cannot buy
+        S1 without also moving S2 and S3; both are measured rather than assumed.
+        The standardisation is fitted at training time for the same reason the
+        actives heads' is -- a prediction must not depend on which other rows
+        happen to share the benchmark file.
+        """
+        if self.hepa_classifier_weight <= 0 or self.hepa_clf_ is None:
+            return out
+        mu, sd = self.hepa_clf_stats_
+        out["hepa"] = out["hepa"] + self.hepa_classifier_weight * (
+            (self._hepa_logit(X) - mu) / sd)
         return out
