@@ -41,11 +41,26 @@ LAMBDA = 0.25
 # the rank transform.
 RANK_TARGETS = True
 DELTA_OBJECTIVE = "huber"
-# Hepatocytes get their own two knobs; see experiments/sweep_hepa.py for why
-# hepa is a different estimation problem and what else was tried and rejected.
-# Paired over the same three partitions: +0.30, positive on all three, with S4
-# giving back 0.02 of it.
-HEPA_DELTA_WEIGHT = 0.30
+# Hepatocytes are a different estimation problem -- prevalence 0.560 against
+# 0.123 / 0.178, target sd 1.10 against 2.71 / 2.81, no feature reaching
+# |rho| 0.2, and a NEGATIVE correlation with the other two cell types. The
+# organizers allow a different model per cell type, and two knobs were built for
+# one; only the classifier survived. See experiments/sweep_hepa_blend.py.
+#
+# `hepa_delta_weight` gave hepa its own, lower reconciliation share. At the old
+# hand weights it was worth +0.15. It is set to None -- off -- because
+# DELTA_WEIGHT moving 0.6 -> 0.35 does the same thing for every cell type: both
+# pull hepa's number away from a level averaged with the two cell types it
+# correlates negatively with. On top of 0.35/0.2 the knob is worth -0.02 against
+# the classifier alone, so it is a parameter for nothing. The two are
+# substitutes and their gains were never additive.
+HEPA_DELTA_WEIGHT = None
+# The classifier is the part that survives the correction, because it works
+# through a different channel: it is fitted on the SIGN of hepa's label, not on
+# a blend weight. On top of 0.35/0.2 it is worth +0.07, positive on all three
+# partitions ([0.08 0.07 0.07]) -- a consistent sign on a small number, which is
+# why it stays, and a twentieth of the between-fold spread, which is why it is
+# not a point to claim.
 HEPA_CLASSIFIER_WEIGHT = 0.30
 
 

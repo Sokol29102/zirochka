@@ -43,8 +43,8 @@ machine that will actually run the frozen submission.
 ## Current grouped-CV score
 
 ```
-S1 13.28/21   S2 6.90/18   S3 1.41/15   S4 15.77/21   = 37.37/75
-per-fold total 37.80 +- 1.19   [38.37 38.60 37.72 35.77 38.53]
+S1 13.38/21   S2 6.84/18   S3 1.49/15   S4 16.09/21   = 37.80/75
+per-fold total 38.54 +- 1.85   [38.17 35.54 39.55 40.30 39.15]
 ```
 
 5-fold `GroupKFold` on `cluster`, out-of-fold predictions, our reimplementation
@@ -58,10 +58,24 @@ scores 0.00/75, which is the floor the leaflet defines.
 one point is not distinguishable from fold noise, and several of the steps
 below are in that range individually. Each is kept only because it is also
 principled, not because the number moved. The honest reading of the progression
-33.78 -> 35.38 -> 35.85 -> 36.03 -> 37.37 is one real gain of a few points
-accumulated over five changes, not five separate confirmed wins. The same data
+33.78 -> 35.38 -> 35.85 -> 36.03 -> 37.37 -> 37.80 is one real gain of a few
+points accumulated over seven changes, not seven separate confirmed wins. The same data
 informed every one of those choices, so this is an exploratory estimate; the
 benchmark score is unknown.
+
+**The frozen run must use `n_jobs=4`,** which is what `PARAMS` ships. With raw
+targets, LightGBM here agrees across `n_jobs` 1, 4 and 8 to about 4e-16, so the
+setting was free; with the rank-Gaussian targets we now ship, a teammate
+reproducibly measured `n_jobs=8` diverging from 1 and 4 by 7.86e-3, most likely
+different tie-breaking in split gain at `min_child_samples=2`. Our own timing
+run saw 1, 4 and 8 agree to 3.94e-14 on one cell head, so the divergence is not
+something we can reproduce at will -- which is exactly why the setting is pinned
+rather than left to the machine. Pinned at 4, the result is bit-reproducible.
+
+`n_jobs=1` is also simply slower here, not faster: one cell head on 1598 rows
+takes 18.4 s at `n_jobs=1` against 7.4 s at 4 and 7.3 s at 8, stable across
+repeats and orderings, measured with three other jobs competing for the same
+eight cores.
 
 ## What the pipeline does
 
@@ -91,6 +105,74 @@ benchmark score is unknown.
    kappa_c and shrink all three by one shared lambda (0.25). See below.
 4. **Scoring** (`src/ires/scoring.py`) — all four blocks, so every change is
    measured against the thing that is actually graded.
+
+## Hepatocytes get their own head
+
+The organizers allow a different model per cell type, and hepatocytes are the
+cell type that asks for one. They are a different estimation problem:
+
+| | mtubes | tcell | hepa |
+|---|---|---|---|
+| prevalence of actives | 0.123 | 0.178 | **0.560** |
+| target sd | 2.71 | 2.81 | **1.10** |
+| best single feature \|rho\| | — | — | **< 0.2** |
+| correlation with the other two | — | — | **negative** (-0.357 / -0.378) |
+
+The length threshold does not hold there (390 of the 579 sub-500 nt sequences
+are active in hepa, against none in the other two), and the Yn-Xm-AUG motif does
+not apply. So hepa is near-balanced where the others are rare-event, tight where
+they are wide, and anti-correlated with the level they share.
+
+**What ships: a detection classifier for hepa alone** (`hepa_classifier_weight`,
+0.30). At prevalence 0.560 hepa's S1 is a balanced classification problem, and a
+regressor minimising squared error on a target of sd 1.10 is the wrong estimator
+for it. An `LGBMClassifier` is fitted on the *sign* of hepa's label and its
+standardised logit is added to hepa's number. Every block reads that same one
+number, so this cannot buy S1 without moving S2 and S3; on the hand-picked
+weights it bought hepa S1 +0.33 for -0.00 on S4.
+
+**What does not ship, and why that matters.** Three of the four things tried
+were wrong, and one was right for the wrong reason.
+
+* **Less capacity for hepa: wrong, and not marginally.** With no feature past
+  \|rho\| 0.2, the natural guess is that capacity has no real structure to find
+  there and fits noise instead. `num_leaves` 15, `num_leaves` 7, and
+  `num_leaves` 31 with `reg_lambda` 20 lose **0.27 / 0.35 / 0.15** points,
+  monotone in the amount of regularisation and negative on every partition.
+  Hepa's signal is in interactions, which is also why no single feature shows
+  it.
+* **A length-only head for hepa: wrong.** An earlier version of this README
+  noted that for hepa, `length` alone scored as well as all 107 features, which
+  reads like an invitation to drop the rest. Done properly it is **-0.10**.
+* **`hepa_delta_weight`, hepa's own reconciliation share: right, then
+  subsumed.** The shared `delta_weight` folds two thirds of hepa's own head into
+  a level averaged with the two cell types it correlates negatively with, so
+  giving hepa a lower share was worth **+0.15** at the old hand-picked 0.6/0.4.
+  It is **off**. Fitting the blend weights moved `delta_weight` to 0.35 for
+  every cell type, which does the same thing by the same mechanism, and on top
+  of that the hepa-only knob is worth **-0.02** against the classifier alone.
+  The two were substitutes and their gains were never additive.
+
+That last line is the honest summary of this whole section. Measured against the
+old hand weights the hepa work looked like **+0.35**; measured against the
+corrected ones it is **+0.07** -- positive on all three partitions
+(`[0.08 0.07 0.07]`), which is why the classifier stays, and a twentieth of the
+between-fold spread, which is why it is not a point to claim. Most of what it
+appeared to buy, the blend-weight correction was buying anyway.
+
+| configuration | three partitions, mean | hepa blocks |
+|---|---|---|
+| hand 0.6/0.4 | 37.95 | 9.21/18 |
+| hand + both hepa knobs | 38.30 | 9.56/18 |
+| fitted 0.35/0.2 | 38.43 | 9.51/18 |
+| fitted + hepa classifier | **38.51** | 9.61/18 |
+| fitted + both hepa knobs | 38.49 | 9.61/18 |
+
+Three shuffled grouped-CV partitions, paired within partition. Their mean runs
+about half a point above the single unshuffled `GroupKFold` partition quoted as
+the headline above, so these totals are not comparable with it; the paired
+differences are, since the offset cancels. `experiments/sweep_hepa.py` and
+`experiments/sweep_hepa_blend.py` reproduce every number here.
 
 ## Three traps in the data, and what we do about them
 
@@ -129,6 +211,15 @@ positive number. So we shift per cell type and shrink by one common lambda:
 **+0.62 on S3 with S1, S2 and S4 bit-identical.**
 
 ## Limitations and failure modes
+
+- **The reconciliation is a score blend, not a physical sum.** `rank_gauss` is
+  fitted separately to the per-cell targets and to the pairwise difference
+  targets, and in general `g_ab(y_a - y_b)` is not `g_a(y_a) - g_b(y_b)`. So
+  `level + offs[c]` adds terms that are not strictly on a compatible additive
+  scale. Rank targets measure positive anyway (+0.21, and +0.28 with huber
+  deltas, positive on every partition), so this is stated rather than undone --
+  but it does mean the reconciliation step is an empirical blend that happens to
+  score well, and not a quantity with units.
 
 - **Most of the score is length.** Measured: a model given only `length` and
   `log_length` scores **30.22 of our 35.85**; removing those two columns drops us
