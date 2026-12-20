@@ -141,8 +141,9 @@ upper bound on sigma rather than a lower one.
 
 *Added 2026-12-20. Corroboration of the pattern, not evidence about IRES.*
 
-Nguyen et al., **"Current limitations in predicting mRNA translation with deep
-learning models"**, *Genome Biology* 25, 2024, doi
+Schlusser, Gonzalez, Pandey and Zavolan, **"Current limitations in predicting
+mRNA translation with deep learning models"**, *Genome Biology* 25, article 227,
+2024, doi
 [10.1186/s13059-024-03369-6](https://doi.org/10.1186/s13059-024-03369-6),
 reports four things that line up with what this project measured independently:
 

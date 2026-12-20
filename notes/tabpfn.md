@@ -202,9 +202,17 @@ so the question is whether the +2.15 lives in the same place.
 `experiments/tabpfn/where_the_gain_is.py` cuts it three ways.
 
 **By held-out fold, the gain is as consistent as anything measured on this
-project: 15 of 15 folds improve**, across all three partitions. Mean +1.973,
-sd 1.431, worst fold +0.992, best +6.478. Not one held-out group goes the wrong
+project: 15 of 15 folds improve**, across all three partitions. Mean +1.816,
+sd 1.074, worst fold +0.535, best +3.918. Not one held-out group goes the wrong
 way.
+
+*Corrected 2026-12-20.* This line previously read mean +1.973, sd 1.431, worst
++0.992, best +6.478. Those figures no longer reproduce: re-running
+`where_the_gain_is.py` against the caches the repository now ships gives the
+numbers above, and an independent re-measurement arrived at the same ones. The
+old figures were written against an earlier state of the out-of-fold caches. The
+conclusion is unchanged -- 15 of 15, no fold the wrong way -- but the spread was
+overstated at both ends.
 
 **Per-row, it is not a length effect.** Spearman between sequence length and the
 per-row improvement in absolute error is **-0.145** over 1686 rows -- slightly

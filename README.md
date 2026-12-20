@@ -97,8 +97,11 @@ it returns is in-sample and says nothing about benchmark performance.
 
 ## Which arm to run
 
-`--estimator` picks the model family. The default is the best configuration
-measured; the LightGBM arm is the fallback and needs neither torch nor TabPFN
+`--estimator` picks the model family. The default is the configuration we
+selected and verified end to end from a clean clone -- not the highest number
+measured on this project, which belongs to the TabICL arm in the table at the
+end of `notes/tabpfn.md` and is deliberately not shipped. The LightGBM arm is
+the fallback and needs neither torch nor TabPFN
 nor any downloaded checkpoint, so a machine with only `requirements.txt` can
 still build a submission.
 

@@ -11,7 +11,11 @@ partitions unless it says otherwise.
 
 Predict IRES activity relative to a PV IRES reference in three cell types
 (`mtubes`, `tcell`, `hepa`) from sequence alone. 1686 training sequences,
-300-1000 nt. The organizers score a 430-row held-out benchmark out of 75:
+300-1000 nt. The organizers score a held-out benchmark out of 75. Its size
+is not stated in any material they issued -- the task document says only
+"subset of the MPRA assay with no labels" and the submission template ships
+empty -- so every 430-row figure in this repository refers to our own
+stand-in file, which is drawn from training rows and is not the benchmark:
 
 | block | what it measures | points |
 |---|---|---:|
@@ -44,7 +48,12 @@ split leaks. Every number here is therefore out-of-cluster.
 
 The shipped gain of **+2.152** is positive on every partition
 (+2.395 / +2.285 / +1.776) against a between-partition spread of about ±0.46,
-and improves **15 of 15** held-out folds, worst fold +0.992.
+and improves **15 of 15** held-out folds when each fold is rescored on its own
+~337 rows (mean +1.82, sd 1.07, worst +0.535, best +3.918). That fold-level mean
+is a different quantity from the +2.152 above, which is the delta of the single
+pooled out-of-fold score over all 1686 rows, and the two are not
+interchangeable: a five-way split costs the fold-level statistic most of its
+sample and all of its between-fold structure.
 
 **Per block**, mean over three partitions: S1 13.30 → 13.87, S2 6.96 → 7.78,
 S3 1.50 → 1.94, S4 16.01 → 16.34. The gain is spread across all four blocks
@@ -209,8 +218,11 @@ partition None's column alone; the fold-hash check is the guard.
 
 1. **Benchmark composition.** Our gain sits in a Picornaviridae band around
    740 nt. Whether the held-out benchmark resembles it is unknown. If it does,
-   the gain should transfer; if it is broader, we know only that the arm does
-   no harm outside that window (+0.14 on non-Picornaviridae rows).
+   the gain should transfer; if it is broader, all we can say is that no
+   deterioration was observed on the validation data we have outside that
+   window (+0.14 on non-Picornaviridae rows). Performance on a population that
+   resembles neither is unmeasured, and a measurement on held-out rows of this
+   assay is not evidence about one.
 2. **Origin of the measurements.** What fraction of activity the sequence
    determines, versus everything else affecting reporter output, cannot be
    separated from the data as issued. It would need raw pre-normalisation
