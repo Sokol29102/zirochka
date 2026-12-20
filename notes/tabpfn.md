@@ -297,3 +297,28 @@ slightly better under the constants we are allowed to quote, not worse.
 Caveat that belongs beside every number here: official *constants*, on our own
 grouped CV over the training split. The organizers score on their own held-out
 benchmark. This is the best estimate we can make ourselves, not a standing.
+
+## Does the full architecture change the cell-type assignment? No.
+
+Answered from the cache on 2026-12-20, with `tabicl_full` measured on the same
+machine as every other arm here, so the comparison is paired within one cache.
+
+| mt / tc / hepa | internal | official | vs frozen baseline |
+|---|---:|---:|---:|
+| TabPFN / TabPFN / **TabICL full** | 40.286 | 38.948 | +2.516 |
+| TabPFN / TabPFN / **TabICL direct heads** | 40.263 | 38.926 | +2.493 |
+| TabPFN / TabPFN / LightGBM | 39.923 | 38.577 | +2.152 |
+| TabPFN / TabPFN / TabPFN | 39.823 | 38.443 | +2.053 |
+| all TabICL | 39.624 | 38.326 | +1.854 |
+
+Putting the full architecture behind TabICL's hepatocyte head is worth
+**+0.023**, which is zero: an order of magnitude inside the +-0.2 band. The
+assignment does not change, the winner is the same in both scoring modes, and
+the simpler of the two -- bare direct heads on hepatocytes -- can be shipped
+with no measurable loss. That is the better arm to ship for a reason beyond the
+score, since it is the one with less machinery between the input and the number.
+
+Worth recording separately: **all-TabICL reaches +1.854**, about 74 % of the
+best arm's gain, under BSD 3-Clause alone. If the Prior Labs attribution and
+naming requirements ever became unacceptable, that is what the licence-free
+submission would cost -- 0.66 points internal, 0.62 official.

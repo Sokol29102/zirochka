@@ -353,3 +353,46 @@ positive number. So we shift per cell type and shrink by one common lambda:
   noise allows. S2 ceiling 17.56/18 on the organizers' R_lo, 15.22/18 on a
   pessimistic estimate from homology clusters, against 6.88/18 achieved:
   measurement noise is not the binding constraint.
+
+## Reproducibility: partition None depends on how the unseeded folds come out
+
+Scores here are the **mean over three grouped-CV partitions**. Quote the mean,
+never partition None's column on its own.
+
+`cv.group_folds` takes two paths. With a seed it uses this repo's own greedy
+assigner. With no seed -- partition None alone -- it calls scikit-learn's
+`GroupKFold`, whose group-to-fold assignment is not guaranteed stable across
+versions. A different assignment moves most rows to a different fold and gives a
+genuinely different model, not float noise.
+
+The environment that produced the cached results in `results/tabpfn/` matches
+`requirements.txt` exactly:
+
+    python 3.10.11, scikit-learn 1.5.2, numpy 2.1.3, scipy 1.14.1,
+    pandas 2.2.3, lightgbm 4.5.0
+
+Under it, partition None's fold assignment hashes to `a951ca7cd965cf19` (sizes
+338/337/337/337/337) and the LightGBM baseline reproduces **bit for bit**: all
+1686 rows, all three cell types, zero difference, 38.2745 internal / 36.9893
+official. So the pinned environment does reproduce the published figures.
+
+Three cautions for anyone re-running this elsewhere:
+
+* The same partition has been seen to score 37.799 and 37.985 on a second
+  machine. **Print the fold hash first.** If it is not `a951ca7cd965cf19` you
+  have a different split and the numbers are not comparable.
+* The split depends on more than the library version. Passing the same clusters
+  as strings rather than integers also changes it, and moves 1318 of 1686 rows.
+  `load_train` yields `int64`; keep it that way. Any such change moves roughly
+  four rows in five, so the count of moved rows does not by itself identify the
+  cause -- only the hash does.
+* Pairing does **not** absorb this on partition None. Measured on the second
+  machine, the baseline moves 0.186 between splits while the paired delta moves
+  0.454, so the difference is *more* split-sensitive there, not less. The
+  three-partition mean moves only 0.151, and that is what makes these figures
+  defensible.
+
+A seeded partition does not depend on the scikit-learn version, but it is not
+immune to everything: the greedy assigner's output still depends on the order
+and labelling of the groups, so seeds 101 and 202 change too if the cluster
+column arrives as strings.
