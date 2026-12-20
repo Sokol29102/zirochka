@@ -43,6 +43,11 @@ def arm_factory(name):
         return lambda: heads.DirectHeads(heads._tabicl, rank_targets=True)
     if name == 'tabpfn_full':
         return lambda: heads.TabPFNFull()
+    # Same architecture, the other family. If this lands near tabpfn_full the
+    # Prior Labs licence question disappears, since TabICL is BSD 3-Clause.
+    if name == 'tabicl_full':
+        return lambda: heads.TabPFNFull(make_reg=heads._tabicl,
+                                        make_clf=heads._tabicl_clf)
     raise SystemExit(f"unknown arm: {name}")
 
 

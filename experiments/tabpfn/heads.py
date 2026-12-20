@@ -78,7 +78,11 @@ class TabPFNFull:
 
     def __init__(self, delta_weight: float = 0.35, actives_weight: float = 0.2,
                  hepa_classifier_weight: float = 0.30, rank_targets: bool = True,
-                 actives_stat_splits: int = 3):
+                 actives_stat_splits: int = 3, make_reg=None, make_clf=None):
+        # One architecture, either estimator family. Defaults keep every
+        # TabPFN number already published by this class unchanged.
+        self._reg = make_reg or _reg
+        self._clf = make_clf or _clf
         self.delta_weight = delta_weight
         self.actives_weight = actives_weight
         self.hepa_classifier_weight = hepa_classifier_weight
@@ -97,14 +101,14 @@ class TabPFNFull:
             t = np.asarray(y[cell], float)
             m = np.isfinite(t)
             target = rank_gauss(t[m]) if self.rank_targets else t[m]
-            self.cell_models_[cell] = _reg().fit(
+            self.cell_models_[cell] = self._reg().fit(
                 X[m], target)        # v2.2.1 takes no sample_weight
         if self.delta_weight > 0:
             for a, b in PAIRS:
                 ta, tb = np.asarray(y[a], float), np.asarray(y[b], float)
                 m = np.isfinite(ta) & np.isfinite(tb)
                 d = (ta - tb)[m]
-                self.delta_models_[(a, b)] = _reg().fit(
+                self.delta_models_[(a, b)] = self._reg().fit(
                     X[m], rank_gauss(d) if self.rank_targets else d)
         if self.actives_weight > 0:
             for cell in CELLS:
@@ -113,14 +117,14 @@ class TabPFNFull:
                 w = _sample_weights(t[m])
                 at = rank_gauss(t[m]) if self.rank_targets else t[m]
                 Xa = X[m]
-                mdl = _reg().fit(Xa, at)
+                mdl = self._reg().fit(Xa, at)
                 self.actives_models_[cell] = mdl
                 g = None if groups is None else np.asarray(groups)[m]
                 self.actives_stats_[cell] = self._actives_stats(Xa, at, w, mdl, g)
         if self.hepa_classifier_weight > 0:
             t = np.asarray(y["hepa"], float)
             m = np.isfinite(t)
-            self.hepa_clf_ = _clf().fit(X[m], (t[m] > 0).astype(int))
+            self.hepa_clf_ = self._clf().fit(X[m], (t[m] > 0).astype(int))
             lg = self._hepa_logit(X)
             self.hepa_clf_stats_ = (float(lg.mean()), float(lg.std()) or 1.0)
         return self
@@ -138,7 +142,7 @@ class TabPFNFull:
             folds = list(KFold(n_splits=k, shuffle=True, random_state=SEED).split(Xa))
         preds = np.empty(n)
         for tr, te in folds:
-            sub = _reg().fit(Xa.iloc[tr], target[tr])
+            sub = self._reg().fit(Xa.iloc[tr], target[tr])
             preds[te] = sub.predict(Xa.iloc[te])
         return float(preds.mean()), float(preds.std()) or 1.0
 
@@ -205,3 +209,22 @@ def _tabicl(**kw):
     from tabicl import TabICLRegressor
     return _FrameAdapter(TabICLRegressor(n_estimators=N_EST, device="cpu",
                                          random_state=SEED, **kw))
+
+
+def _tabicl_clf(**kw):
+    """TabICL's classifier, for the hepa detection head."""
+    from tabicl import TabICLClassifier
+    return _FrameAdapterClf(TabICLClassifier(n_estimators=N_EST, device="cpu",
+                                             random_state=SEED, **kw))
+
+
+class _FrameAdapterClf(_FrameAdapter):
+    """As `_FrameAdapter`, plus the probability call the hepa head needs."""
+
+    def fit(self, X, y):
+        self.inner.fit(np.asarray(X, dtype=float), np.asarray(y))
+        return self
+
+    def predict_proba(self, X):
+        return np.asarray(self.inner.predict_proba(np.asarray(X, dtype=float)),
+                          dtype=float)
