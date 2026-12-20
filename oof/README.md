@@ -22,6 +22,10 @@ person is directly comparable with, and blendable against, an OOF array from
 another. Three people working on different directions therefore need to share
 nothing but these files — no code, no ported ideas.
 
+`tabpfn.npz` is the pretrained in-context tabular direction (TabPFN v2 on the
+same 107 features, from branch `fazbear`); see [tabpfn.md](tabpfn.md) for what
+it scores, how it differs from `gbm`, and the licence strings attached to it.
+
 `gbm.npz` is the current submission model, kept here as the reference every new
 model is measured against. Anything else is somebody's experiment; name it after
 the model it came from.
