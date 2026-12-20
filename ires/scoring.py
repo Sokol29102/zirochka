@@ -46,6 +46,17 @@ PAIRS = (("mtubes", "tcell"), ("mtubes", "hepa"), ("tcell", "hepa"))
 # Points per cell type for blocks 1-3, and the flat total for block 4.
 PTS_S1, PTS_S2, PTS_S3, PTS_S4 = 7.0, 6.0, 5.0, 21.0
 
+#: The main task's weights: 21 + 18 + 15 over three cell types, plus 21 for S4.
+MAIN_POINTS = (PTS_S1, PTS_S2, PTS_S3)
+
+#: The bonus task's weights, from the task description: "up to 3 extra points
+#: each" for one cell type, so 3 + 3 + 3 = 9, and the three blocks weigh the
+#: same. Carrying the main task's 7/6/5 over to one column and halving the
+#: total is close but not equal -- it overweights S1 and underweights S3, and
+#: the weights are not cosmetic: `fit_calibration` picks lambda by maximising
+#: the total, so the wrong weights can pick the wrong lambda.
+BONUS_POINTS = (3.0, 3.0, 3.0)
+
 
 def _clip01(x: float) -> float:
     return float(min(max(x, 0.0), 1.0))
@@ -59,6 +70,8 @@ class Score:
     s4: float = 0.0
     detail: dict = field(default_factory=dict)
     cells: tuple[str, ...] = CELLS
+    #: Points per cell type for blocks 1-3: MAIN_POINTS or BONUS_POINTS.
+    points: tuple[float, float, float] = MAIN_POINTS
     #: True when fewer than two cell types were scored, so no pair exists for S4.
     s4_scored: bool = True
 
@@ -68,18 +81,19 @@ class Score:
 
     @property
     def max_s1(self) -> float:
-        return PTS_S1 * len(self.cells)
+        return self.points[0] * len(self.cells)
 
     @property
     def max_s2(self) -> float:
-        return PTS_S2 * len(self.cells)
+        return self.points[1] * len(self.cells)
 
     @property
     def max_s3(self) -> float:
-        return PTS_S3 * len(self.cells)
+        return self.points[2] * len(self.cells)
 
     @property
     def max_s4(self) -> float:
+        """S4 is the main task's block only; the bonus is not scored on it."""
         return PTS_S4 if self.s4_scored else 0.0
 
     @property
@@ -93,6 +107,7 @@ class Score:
         return {"s1": self.s1, "s2": self.s2, "s3": self.s3, "s4": self.s4,
                 "total": self.total, "max_total": self.max_total,
                 "cells": list(self.cells), "s4_scored": self.s4_scored,
+                "points": list(self.points),
                 "detail": self.detail}
 
     def __str__(self) -> str:
@@ -106,7 +121,8 @@ class Score:
 
 def score(y_true: dict[str, np.ndarray], y_pred: dict[str, np.ndarray],
           r_hi: str | dict[str, float] = "fold",
-          cells: tuple[str, ...] | None = None) -> Score:
+          cells: tuple[str, ...] | None = None,
+          points: tuple[float, float, float] | None = None) -> Score:
     """Score predictions against truth.
 
     `y_true` / `y_pred` map cell type to log2 activity; NaN marks unmeasured, and
@@ -115,6 +131,12 @@ def score(y_true: dict[str, np.ndarray], y_pred: dict[str, np.ndarray],
     `cells` restricts scoring to a subset -- `("hepa",)` for the bonus specialist
     model. Block 4 compares pairs of cell types, so with fewer than two it is
     dropped and `max_total` shrinks accordingly.
+
+    `points` chooses the weights for blocks 1-3: `MAIN_POINTS` (7/6/5 per cell
+    type) or `BONUS_POINTS` (3/3/3, what the bonus task actually pays). It is
+    deliberately explicit rather than inferred from `len(cells)`, because a
+    one-cell slice of the main task's score is a legitimate diagnostic and must
+    stay on the main task's scale.
     """
     cells = tuple(cells) if cells is not None else CELLS
     unknown = set(cells) - set(CELLS)
@@ -127,7 +149,11 @@ def score(y_true: dict[str, np.ndarray], y_pred: dict[str, np.ndarray],
         if missing:
             raise ValueError(f"{side} is missing cell types {missing}")
 
-    out = Score(cells=cells, s4_scored=len(cells) >= 2)
+    points = tuple(points) if points is not None else MAIN_POINTS
+    if len(points) != 3:
+        raise ValueError(f"points must be three weights, for blocks 1-3; got {points}")
+    pts_s1, pts_s2, pts_s3 = points
+    out = Score(cells=cells, s4_scored=len(cells) >= 2, points=points)
     for cell in cells:
         yt, yp = np.asarray(y_true[cell], float), np.asarray(y_pred[cell], float)
         m = np.isfinite(yt) & np.isfinite(yp)
@@ -140,7 +166,7 @@ def score(y_true: dict[str, np.ndarray], y_pred: dict[str, np.ndarray],
         # Block 1 -- adjusted AUPRC over all benchmark sequences.
         if 0 < pi < 1:
             auprc = average_precision_score(active, yp)
-            s1 = PTS_S1 * _clip01((auprc - pi) / (1 - pi))
+            s1 = pts_s1 * _clip01((auprc - pi) / (1 - pi))
         else:
             auprc, s1 = float("nan"), 0.0
         out.s1 += s1
@@ -149,7 +175,7 @@ def score(y_true: dict[str, np.ndarray], y_pred: dict[str, np.ndarray],
         if active.sum() >= 3:
             rho = spearmanr(yt[active], yp[active]).statistic
             rho = 0.0 if not np.isfinite(rho) else rho
-            s2 = PTS_S2 * _clip01(rho)
+            s2 = pts_s2 * _clip01(rho)
             rmse = float(np.sqrt(np.mean((yp[active] - yt[active]) ** 2)))
             if r_hi == "leaflet":
                 hi = LEAFLET_R_HI[cell]
@@ -159,7 +185,7 @@ def score(y_true: dict[str, np.ndarray], y_pred: dict[str, np.ndarray],
                 hi = float(np.sqrt(np.mean((LEAFLET_KAPPA[cell] - yt[active]) ** 2)))
             else:
                 hi = float(r_hi[cell])
-            s3 = PTS_S3 * _clip01((hi - rmse) / (hi - R_LO)) if hi > R_LO else 0.0
+            s3 = pts_s3 * _clip01((hi - rmse) / (hi - R_LO)) if hi > R_LO else 0.0
         else:
             rho, rmse, hi, s2, s3 = float("nan"), float("nan"), float("nan"), 0.0, 0.0
         out.s2 += s2
@@ -208,7 +234,8 @@ def to_log2(ratios: dict[str, np.ndarray]) -> dict[str, np.ndarray]:
 
 def score_frame(truth: pd.DataFrame, pred: pd.DataFrame, *, on: str = "guid",
                 ratios: bool = True, r_hi: str | dict[str, float] = "fold",
-                cells: tuple[str, ...] | None = None) -> Score:
+                cells: tuple[str, ...] | None = None,
+                points: tuple[float, float, float] | None = None) -> Score:
     """Score two DataFrames joined on `guid`, not on row order.
 
     Row order is the quiet way to score the wrong thing: a submission sorted
@@ -242,7 +269,7 @@ def score_frame(truth: pd.DataFrame, pred: pd.DataFrame, *, on: str = "guid",
     if ratios:
         yt, yp = to_log2(yt), to_log2(yp)
 
-    out = score(yt, yp, r_hi=r_hi, cells=cells)
+    out = score(yt, yp, r_hi=r_hi, cells=cells, points=points)
     out.detail["join"] = {"matched": len(merged), "truth_only": only_truth,
                           "pred_only": only_pred}
     return out

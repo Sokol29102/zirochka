@@ -59,12 +59,26 @@ def _sample_weights(target: np.ndarray) -> np.ndarray:
 class IresModel:
     """`delta_weight` blends the direct per-cell predictions with what the
     pairwise delta heads imply. `actives_weight` adds the standardised
-    actives-only head on top. 0 disables either."""
+    actives-only head on top. 0 disables either.
+
+    `cells` restricts the model to a subset of cell types -- ("hepa",) for the
+    bonus specialist, whose training set must contain only that cell type's MPRA
+    data. It is a restriction on *fitting*, not a filter on the output: with one
+    cell type no delta head is fitted at all, because every delta head reads a
+    second cell type's labels and would break the bonus rule silently."""
     delta_weight: float = 0.0
     actives_weight: float = 0.0
     params: dict | None = None
+    cells: tuple[str, ...] = CELLS
 
     def __post_init__(self) -> None:
+        self.cells = tuple(self.cells)
+        unknown = set(self.cells) - set(CELLS)
+        if unknown:
+            raise ValueError(f"unknown cell types {sorted(unknown)}; known: {list(CELLS)}")
+        if not self.cells:
+            raise ValueError("no cell types to fit")
+        self.pairs_ = tuple(p for p in PAIRS if p[0] in self.cells and p[1] in self.cells)
         self.params_ = {**PARAMS, **(self.params or {})}
         self.cell_models_: dict[str, LGBMRegressor] = {}
         self.delta_models_: dict[tuple[str, str], LGBMRegressor] = {}
@@ -74,18 +88,18 @@ class IresModel:
         self.actives_stats_: dict[str, tuple[float, float]] = {}
 
     def fit(self, X: pd.DataFrame, y: dict[str, np.ndarray]) -> "IresModel":
-        for cell in CELLS:
+        for cell in self.cells:
             t = np.asarray(y[cell], float)
             m = np.isfinite(t)
             self.cell_models_[cell] = LGBMRegressor(**self.params_).fit(
                 X[m], t[m], sample_weight=_sample_weights(t[m]))
         if self.delta_weight > 0:
-            for a, b in PAIRS:
+            for a, b in self.pairs_:
                 ta, tb = np.asarray(y[a], float), np.asarray(y[b], float)
                 m = np.isfinite(ta) & np.isfinite(tb)
                 self.delta_models_[(a, b)] = LGBMRegressor(**self.params_).fit(X[m], (ta - tb)[m])
         if self.actives_weight > 0:
-            for cell in CELLS:
+            for cell in self.cells:
                 t = np.asarray(y[cell], float)
                 m = np.isfinite(t) & (t > 0)
                 mdl = LGBMRegressor(**{**ACTIVES_PARAMS, **(self.params or {})}).fit(
@@ -96,8 +110,11 @@ class IresModel:
         return self
 
     def predict(self, X: pd.DataFrame) -> dict[str, np.ndarray]:
-        direct = {c: self.cell_models_[c].predict(X) for c in CELLS}
-        if self.delta_weight <= 0:
+        direct = {c: self.cell_models_[c].predict(X) for c in self.cells}
+        # The reconciliation below solves for three offsets from three pairwise
+        # deltas; it has no meaning on a subset, and the bonus model is scored
+        # without S4 anyway, so a restricted model is direct heads only.
+        if self.delta_weight <= 0 or len(self.cells) < len(CELLS):
             return self._add_actives(X, direct)
         # Reconcile: keep the mean level from the direct heads, but let the
         # delta heads set the spread between cell types.
@@ -117,7 +134,7 @@ class IresModel:
     def _add_actives(self, X: pd.DataFrame, out: dict[str, np.ndarray]) -> dict[str, np.ndarray]:
         if self.actives_weight <= 0:
             return out
-        for c in CELLS:
+        for c in self.cells:
             mu, sd = self.actives_stats_[c]
             z = (self.actives_models_[c].predict(X) - mu) / sd
             out[c] = out[c] + self.actives_weight * z

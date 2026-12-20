@@ -34,31 +34,39 @@ from .scoring import Score, score
 
 
 def oof_predictions(X: pd.DataFrame, y: dict[str, np.ndarray], groups, model_factory,
-                    n_splits: int = 5, with_folds: bool = False):
+                    n_splits: int = 5, with_folds: bool = False,
+                    cells: tuple[str, ...] | None = None):
     """Out-of-fold predictions. With `with_folds`, also return the fold index of
-    every row, which `cv_report` needs and nothing else does."""
+    every row, which `cv_report` needs and nothing else does.
+
+    `cells` restricts both what is handed to `fit` and what is read back from
+    `predict` -- ("hepa",) cross-validates the bonus specialist. The restriction
+    has to happen here and not only in the scorer: the bonus rule is about the
+    training set, so the other cell types' labels must not reach the model."""
+    cells = tuple(cells) if cells is not None else CELLS
     n = len(X)
-    oof = {c: np.full(n, np.nan) for c in CELLS}
+    oof = {c: np.full(n, np.nan) for c in cells}
     fold_id = np.full(n, -1, dtype=int)
     for k, (tr, te) in enumerate(GroupKFold(n_splits=n_splits).split(X, groups=groups)):
-        m = model_factory().fit(X.iloc[tr], {c: np.asarray(y[c], float)[tr] for c in CELLS})
+        m = model_factory().fit(X.iloc[tr], {c: np.asarray(y[c], float)[tr] for c in cells})
         p = m.predict(X.iloc[te])
-        for c in CELLS:
+        for c in cells:
             oof[c][te] = p[c]
         fold_id[te] = k
     return (oof, fold_id) if with_folds else oof
 
 
 def cv_score(X, y, groups, model_factory, n_splits: int = 5,
-             r_hi: str = "fold") -> tuple[Score, dict[str, np.ndarray]]:
-    oof = oof_predictions(X, y, groups, model_factory, n_splits)
-    return score(y, oof, r_hi=r_hi), oof
+             r_hi: str = "fold",
+             cells: tuple[str, ...] | None = None) -> tuple[Score, dict[str, np.ndarray]]:
+    oof = oof_predictions(X, y, groups, model_factory, n_splits, cells=cells)
+    return score(y, oof, r_hi=r_hi, cells=cells), oof
 
 
 def zscore_by_fold(pred: dict[str, np.ndarray], fold_id: np.ndarray) -> dict[str, np.ndarray]:
     """Standardise each fold's predictions separately, per cell type."""
-    out = {c: np.full(len(fold_id), np.nan) for c in CELLS}
-    for c in CELLS:
+    out = {c: np.full(len(fold_id), np.nan) for c in pred}
+    for c in pred:
         v = np.asarray(pred[c], float)
         for k in np.unique(fold_id[fold_id >= 0]):
             m = fold_id == k
@@ -98,9 +106,13 @@ class CvReport:
         for k, s in enumerate(self.per_fold):
             lines.append(f"   fold {k}             {s}")
         if self.pooled_zscored is not None:
-            lines.append(f"pooled, fold-z-scored  {self.pooled_zscored.total:5.2f}/75"
+            # The 2-point threshold was read off the 75-point scale; on the
+            # 18-point bonus scale the same drift is worth proportionally less.
+            tol = 2.0 * self.pooled.max_total / 75.0
+            lines.append(f"pooled, fold-z-scored  {self.pooled_zscored.total:5.2f}"
+                         f"/{self.pooled.max_total:.0f}"
                          f"   scale gap {self.scale_gap:.2f}"
-                         f"  ({'folds share a scale' if self.scale_gap < 2 else 'FOLDS DRIFTED - pooled score is unreliable'})")
+                         f"  ({'folds share a scale' if self.scale_gap < tol else 'FOLDS DRIFTED - pooled score is unreliable'})")
         for c, st in self.fold_stats.items():
             lines.append(f"   {c:7s} fold means {st['means']}  spread {st['spread']:.3f}"
                          f" = {st['spread_rel']:.0%} of sd")
@@ -108,21 +120,28 @@ class CvReport:
 
 
 def cv_report(X, y, groups, model_factory, n_splits: int = 5,
-              r_hi: str = "fold") -> tuple[CvReport, dict[str, np.ndarray], np.ndarray]:
+              r_hi: str = "fold",
+              cells: tuple[str, ...] | None = None,
+              points: tuple[float, float, float] | None = None
+              ) -> tuple[CvReport, dict[str, np.ndarray], np.ndarray]:
     """Pooled score plus the two diagnostics. Returns (report, oof, fold_id)."""
-    oof, fold_id = oof_predictions(X, y, groups, model_factory, n_splits, with_folds=True)
-    rep = CvReport(pooled=score(y, oof, r_hi=r_hi))
+    cells = tuple(cells) if cells is not None else CELLS
+    oof, fold_id = oof_predictions(X, y, groups, model_factory, n_splits,
+                                   with_folds=True, cells=cells)
+    rep = CvReport(pooled=score(y, oof, r_hi=r_hi, cells=cells, points=points))
 
     for k in range(n_splits):
         m = fold_id == k
         if not m.any():
             continue
-        rep.per_fold.append(score({c: np.asarray(y[c], float)[m] for c in CELLS},
-                                  {c: oof[c][m] for c in CELLS}, r_hi=r_hi))
+        rep.per_fold.append(score({c: np.asarray(y[c], float)[m] for c in cells},
+                                  {c: oof[c][m] for c in cells}, r_hi=r_hi,
+                                  cells=cells, points=points))
 
-    rep.pooled_zscored = score(y, zscore_by_fold(oof, fold_id), r_hi=r_hi)
+    rep.pooled_zscored = score(y, zscore_by_fold(oof, fold_id), r_hi=r_hi,
+                               cells=cells, points=points)
 
-    for c in CELLS:
+    for c in cells:
         means = [float(np.nanmean(oof[c][fold_id == k])) for k in range(n_splits)]
         sd = float(np.nanstd(oof[c]))
         spread = max(means) - min(means)

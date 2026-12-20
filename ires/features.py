@@ -132,8 +132,13 @@ def frame_for_model(df: pd.DataFrame, model: str) -> pd.DataFrame:
     `scripts/evaluate.py` both need it and must not disagree about it: two
     copies of this three-line choice is two chances to measure a model on an
     input its author never intended."""
-    from .models import needs_sequences
+    from .models import needs_sequences, needs_structure
 
     if needs_sequences(model):
         return df[["sequence"]].reset_index(drop=True)
-    return featurize(df["sequence"])
+    X = featurize(df["sequence"])
+    if needs_structure(model):
+        from .structure import fold_all
+        st = fold_all(df["sequence"])
+        X = pd.concat([X.reset_index(drop=True), st.reset_index(drop=True)], axis=1)
+    return X
