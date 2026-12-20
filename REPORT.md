@@ -11,11 +11,13 @@ partitions unless it says otherwise.
 
 Predict IRES activity relative to a PV IRES reference in three cell types
 (`mtubes`, `tcell`, `hepa`) from sequence alone. 1686 training sequences,
-300-1000 nt. The organizers score a held-out benchmark out of 75. Its size
-is not stated in any material they issued -- the task document says only
-"subset of the MPRA assay with no labels" and the submission template ships
-empty -- so every 430-row figure in this repository refers to our own
-stand-in file, which is drawn from training rows and is not the benchmark:
+300-1000 nt. The organizers score a 430-row held-out benchmark out of 75:
+the scoring leaflet fixes N = 430 in its notation section, and the task
+document adds only that the benchmark is an unlabelled subset of the MPRA
+assay. Our own 430-row stand-in file is a different thing with the same row
+count -- it is drawn from training rows, and any score computed on it is
+in-sample. Where this repository reports a number on 430 rows, `README.md`
+says which of the two it was measured on:
 
 | block | what it measures | points |
 |---|---|---:|
