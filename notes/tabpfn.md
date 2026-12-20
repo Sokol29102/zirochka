@@ -118,3 +118,62 @@ treat 0.7 as a direction and not as a fitted constant.
   in hand, the same way every other number on this project is, so the absolute
   totals carry the same optimism as the existing ones. The paired differences do
   not.
+
+## The full architecture, measured
+
+Run after the above, same three partitions, same scoring path. Every estimator
+inside our production architecture replaced by TabPFN: three direct heads, three
+delta heads, three actives-only heads and the hepa detection classifier. About
+39 minutes per partition on CPU.
+
+Paired against the production baseline, per block:
+
+| arm | dS1 | dS2 | dS3 | dS4 | dtotal | per partition |
+|---|---:|---:|---:|---:|---:|---|
+| `tabpfn_direct_nw` | +0.644 | +0.565 | +0.180 | +0.332 | **+1.721** | +2.022 / +1.737 / +1.403 |
+| `tabpfn_full` | +0.657 | +0.810 | +0.287 | +0.299 | **+2.053** | +2.380 / +2.176 / +1.603 |
+
+So the architecture does add on top of the bare heads, by +0.332 on average and
+positive on all three partitions. It earns it mostly on S2, which is the block
+we care about. The earlier reading that +1.72 "understates" what a TabPFN
+pipeline could do is now measured rather than asserted, and should be quoted as
++2.05 instead.
+
+Combining it with the per-cell finding -- hepa stays on LightGBM:
+
+| mtubes / tcell / hepa | None | 101 | 202 | mean | vs baseline |
+|---|---:|---:|---:|---:|---:|
+| L L L (production) | 38.275 | 37.777 | 37.259 | 37.770 | +0.000 |
+| T T T (`tabpfn_full`) | 40.655 | 39.953 | 38.862 | 39.823 | +2.053 |
+| **T T L** | **40.670** | **40.062** | **39.035** | **39.923** | **+2.152** |
+
+`T T L` is the best configuration measured on this project: **39.92/75**,
++2.152, positive on every partition (+2.395 / +2.285 / +1.776). As before, its
+margin over `T T T` is +0.100 with one partition at +0.015, i.e. inside the
+band -- "leave hepa on LightGBM" remains corroboration of a known finding rather
+than a gain of its own.
+
+## Audit
+
+`experiments/tabpfn/verify.py` answers, with PASS/FAIL rather than prose, a
+specific and correct objection: the blend table in `report.py` does not start at
+the production baseline. It does not, it never could, and the reason is that
+that table z-scores each column before mixing, which costs the baseline 0.530 on
+its own. The headline figures do not come from that table.
+
+What the audit confirms:
+
+1. the reference reproduces the independently recorded production figure on all
+   three partitions separately -- 38.275 / 37.777 / 37.259, each to within
+   5e-4 -- not merely on their mean;
+2. `group_folds` is a pure function of (clusters, n_splits, seed) and is called
+   with the same seed list for every arm, so the partitions are identical by
+   construction; fold-assignment hashes are recorded for later runs
+   (a951ca7cd965cf19 / 24e6bcce3cc370cc / 1a1c13021bbae6bf);
+3. the all-LightGBM corner of the per-cell table equals the baseline **exactly**,
+   to the last float, so no part of the gain is calibration or normalisation;
+   every arm goes through one `fit_calibration` / `apply_calibration` path, and
+   the chosen lambda is printed per arm per partition (0.25 for the baseline and
+   for `tabpfn_full`, 0.30 for `tabpfn_direct_nw`);
+4. per-block S1-S4 deltas are reported above, and every arm's total has the same
+   sign on all three partitions.
