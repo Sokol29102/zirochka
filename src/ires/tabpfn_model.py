@@ -102,12 +102,22 @@ class TabPFNIresModel:
         self.__dict__.update(state)
 
     def _ensure(self) -> None:
-        """Rebuild the estimators from the stored context, once."""
+        """Rebuild the estimators from the stored context, once.
+
+        `with_stats=False` is the point of this path. The actives-head
+        standardisation and the hepa logit's mean and sd are *results*, not
+        estimators, and they survive the pickle -- so recomputing them on load
+        would be both wasteful and wrong-headed: the out-of-fold statistics must
+        stay exactly the ones the weights were chosen against. Recomputing them
+        was also what made loading slow: between them they predict over the full
+        1686-row training frame several times, which is minutes on CPU, against
+        seconds for the fits themselves.
+        """
         if self._fitted:
             return
         if getattr(self, "X_", None) is None:
             raise RuntimeError("TabPFNIresModel was never fitted")
-        self._fit_estimators(self.X_, self.y_, self.groups_)
+        self._fit_estimators(self.X_, self.y_, self.groups_, with_stats=False)
         self._fitted = True
 
     # -- fitting ----------------------------------------------------------
@@ -121,7 +131,7 @@ class TabPFNIresModel:
         self._fitted = True
         return self
 
-    def _fit_estimators(self, X, y, groups) -> None:
+    def _fit_estimators(self, X, y, groups, with_stats: bool = True) -> None:
         for cell in CELLS:
             t = np.asarray(y[cell], float)
             m = np.isfinite(t)
@@ -142,14 +152,16 @@ class TabPFNIresModel:
                 Xa = X[m]
                 mdl = _reg().fit(Xa, at)
                 self.actives_models_[cell] = mdl
-                g = None if groups is None else np.asarray(groups)[m]
-                self.actives_stats_[cell] = self._actives_stats(Xa, at, mdl, g)
+                if with_stats:
+                    g = None if groups is None else np.asarray(groups)[m]
+                    self.actives_stats_[cell] = self._actives_stats(Xa, at, mdl, g)
         if self.hepa_classifier_weight > 0:
             t = np.asarray(y["hepa"], float)
             m = np.isfinite(t)
             self.hepa_clf_ = _clf().fit(X[m], (t[m] > 0).astype(int))
-            lg = self._hepa_logit(X)
-            self.hepa_clf_stats_ = (float(lg.mean()), float(lg.std()) or 1.0)
+            if with_stats:
+                lg = self._hepa_logit(X)
+                self.hepa_clf_stats_ = (float(lg.mean()), float(lg.std()) or 1.0)
 
     def _actives_stats(self, Xa, target, mdl, groups) -> tuple:
         """Out-of-fold mean and sd of the actives head, grouped by homology

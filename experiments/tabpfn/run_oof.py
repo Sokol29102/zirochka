@@ -39,6 +39,8 @@ def arm_factory(name):
         return lambda: heads.DirectHeads(heads._reg, rank_targets=True)
     if name == 'lgbm_direct_nw':
         return lambda: heads.DirectHeads(heads._lgbm, rank_targets=True)
+    if name == 'tabicl_direct_nw':
+        return lambda: heads.DirectHeads(heads._tabicl, rank_targets=True)
     if name == 'tabpfn_full':
         return lambda: heads.TabPFNFull()
     raise SystemExit(f"unknown arm: {name}")

@@ -171,3 +171,37 @@ class TabPFNFull:
             out["hepa"] = out["hepa"] + self.hepa_classifier_weight * (
                 (self._hepa_logit(X) - mu) / sd)
         return out
+
+
+class _FrameAdapter:
+    """TabICL's `fit` takes arrays, not frames. Thin wrapper so `DirectHeads`
+    stays ONE code path across all three estimator families -- the moment a
+    family gets its own branch, the comparison stops being a clean swap."""
+
+    def __init__(self, inner):
+        self.inner = inner
+
+    def fit(self, X, y):
+        self.inner.fit(np.asarray(X, dtype=float), np.asarray(y, dtype=float))
+        return self
+
+    def predict(self, X):
+        return np.asarray(self.inner.predict(np.asarray(X, dtype=float)), dtype=float)
+
+
+def _tabicl(**kw):
+    """TabICL, the other pretrained in-context tabular model (Soda/Inria,
+    BSD 3-Clause -- no attribution banner and no naming requirement, which is
+    the whole reason it is worth measuring).
+
+    Like TabPFN v2.2.1 it has no `sample_weight` on `fit`, so the same
+    both-arms-unweighted comparison applies and nothing extra has to be
+    stripped. n_estimators is left at 1 to match what every TabPFN number here
+    was measured with; its own default is 8.
+
+    Caveat recorded rather than assumed: its pretraining covered roughly 2-100
+    features and we are at 107, i.e. just outside the range.
+    """
+    from tabicl import TabICLRegressor
+    return _FrameAdapter(TabICLRegressor(n_estimators=N_EST, device="cpu",
+                                         random_state=SEED, **kw))

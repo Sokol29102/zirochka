@@ -222,3 +222,43 @@ length distribution is shifted short, it will hold fewer actives and S2 will be
 small for every model, ours included. That shifts the whole score, not the gap
 between the two arms, but it is a real reason not to quote +2.15 as a benchmark
 expectation.
+
+## Does any teammate's direction add to ours?
+
+**No.** Measured 2026-12-20 with `experiments/tabpfn/team_directions.py` over all
+six shared directions. Four of them (`ernie`, `pooled`, `ridge`, `struct`) live
+on branch `models` and are not on `main`.
+
+| direction | total | error correlation with ours |
+|---|---:|---:|
+| ernie | 22.03 | **0.47** |
+| ridge | 21.80 | **0.47** |
+| struct | 35.90 | 0.77 |
+| gbm | 36.02 | 0.77 |
+| pooled | 36.36 | 0.77 |
+| **tabpfn (ours)** | **40.65** | — |
+
+The interesting column is the correlation, not the total: `ernie` and `ridge`
+fail on noticeably different rows from us (0.47 against 0.77 for the
+LightGBM-family three), which is the case their own `oof/README.md` calls
+promising. So it was swept rather than eyeballed. With the blend weight free,
+every partner's optimum is at weight zero -- pure TabPFN -- and the best of them
+is -0.02. Taking one cell type at a time, in case a gain hid in just one, the
+largest effect anywhere in the sweep is **+0.13** against a noise floor of 0.71.
+`ernie` is simply too weak for its uncorrelated errors to pay for what it costs.
+
+Two things worth keeping out of this null:
+
+* That largest +0.13 is `gbm`, `pooled` and `struct` -- all three -- on **hepa**.
+  Three independent LightGBM-family directions nudge hepatocytes the same way,
+  which is the same signal as our own "leave hepa on LightGBM" (+0.10). Same
+  conclusion from different code and different people, which is worth more than
+  either number alone.
+* Their `pooled` beats their `gbm` by +0.34, while a pooled mtubes/tcell head
+  **lost** on our branch. Both differences sit inside their 0.71 floor so there
+  is no contradiction, but anyone leaning on pooling should know it went
+  opposite ways on the two codebases.
+
+Caveat that applies to the whole table: this is one partition, and the blend
+weights are chosen on the same out-of-fold predictions they are scored on. That
+bias inflates gains, so it makes a null safer, not weaker.
