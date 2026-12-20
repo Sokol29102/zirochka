@@ -128,6 +128,52 @@ once from HuggingFace; relocate with `TABPFN_MODEL_CACHE_DIR`), and
 usage events. A full fit and predict under `HF_HUB_OFFLINE=1` is confirmed to
 work from cache.
 
+## The bonus task: a single-cell-type specialist
+
+The organizers offer up to 9 extra points for a model that predicts one
+cell type they nominate, trained on that cell type's MPRA data only, scored on
+S1, S2 and S3 at 3 points each. They had not nominated one when this was built,
+so all three exist.
+
+```
+python scripts/train_bonus.py <train.tsv> --cell all --out-dir models
+python scripts/predict_bonus.py --model models/bonus_<cell>.pkl \
+    --template <benchmark.csv> --out submission_bonus_<cell>.csv
+```
+
+Grouped CV on clusters, `r_hi=fold`, mean of the three partitions:
+
+| cell type | S1 /3 | S2 /3 | S3 /3 | total /9 | sd |
+|---|---:|---:|---:|---:|---:|
+| `mtubes` | 1.31 | 0.64 | 0.07 | **2.01** | 0.02 |
+| `tcell`  | 2.11 | 1.18 | 0.23 | **3.53** | 0.10 |
+| `hepa`   | 2.26 | 1.62 | 0.62 | **4.50** | 0.05 |
+
+The shipped model does **not** qualify, and neither does the TabICL-on-hepa arm
+that looks like a ready-made hepatocyte specialist: both compute a cell type's
+number partly from the other two cell types' labels, through the pairwise delta
+heads and a shrinkage shared across cell types. The specialist is the same
+architecture with those two removed, which is all that was needed, because the
+feature matrix is built from sequence alone and never sees a label.
+
+Scored against the general LightGBM model on the same blocks, the specialist is
+within 0.06 on every cell type -- inside the between-partition spread. Dropping
+the delta heads costs nothing here because they exist for block S4, which is
+the block the bonus excludes. We expected a loss on myotubes and T cells before
+measuring and there is none.
+
+Two things to know. The leaflet does not say what a single-cell-type entry puts
+in the two columns it was not trained for; `predict_bonus.py` writes kappa_c,
+the leaflet's own constant floor, which is finite and strictly positive as
+required and cannot be read as a prediction, and `--fill blank` leaves them
+empty. And the specialist is LightGBM only -- no torch, no TabPFN, no
+checkpoint -- so it carries none of the pretrained-model eligibility risk the
+main entry does.
+
+Full reasoning and the comparison table: `notes/bonus-single-cell.md`.
+The main submission path is untouched; `scripts/train.py`, `scripts/predict.py`
+and `src/ires/` are unchanged.
+
 ## Current grouped-CV score
 
 The LightGBM fallback arm, which is what the rest of this README documents:
