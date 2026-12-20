@@ -42,15 +42,43 @@ both repos score with by default. Our `leaflet` mode, using the scoring
 leaflet's published `R_hi` constants, runs about 1.2 points lower. Do not mix
 numbers across the two.
 
-**3. The pair row below the table is misleading, and it is the grid's fault,
-not the blend's.** `PAIR_GRID` is the weight of the *first* model and stops at
-0.5, and files are loaded in alphabetical order, so `gbm, tabpfn` can only
-express "all gbm" down to "half each" — it cannot reach the region where the
-stronger model dominates. On our own sweep, with the weight free, the optimum is
-interior at roughly 0.3 gbm / 0.7 tabpfn and beats pure TabPFN on every
-partition. So read the printed `-1.35` as "the grid could not get there", not as
-"blending does not help". Worth widening `PAIR_GRID` below 0.5 if anyone is
-relying on that row.
+**3. The pair row below the table is uninformative, and that is the grid's
+fault — but widening it confirms pure TabPFN rather than revealing a blend.**
+`PAIR_GRID` is the weight of the *first* model and stops at 0.5, and files load
+in alphabetical order, so `gbm, tabpfn` can only express "all gbm" down to "half
+each"; it never reaches the region where the stronger model dominates. So the
+printed `-1.35` means "the grid could not get there", not "blending does not
+help", and widening `PAIR_GRID` below 0.5 is still worth doing for anyone
+reading that row.
+
+What the wider sweep actually says, though, is that there is nothing there.
+Sweeping the weight freely from 0.05 upward, every weight is **below** pure
+TabPFN: 40.64 at w=0.05, 40.60 at 0.10, 40.51 at 0.15, 40.41 at 0.20, 40.11 at
+0.30, against 40.65 alone. The optimum is at weight zero. Measured
+independently on all three of our partitions the picture is the same: a tiny
+interior optimum at 0.05–0.15 worth +0.04 / +0.08 / +0.04, inside the ±0.2 band,
+and with the weight chosen on folds it is not then scored on it comes out at
+**−0.24**.
+
+An earlier revision of this file claimed the optimum was interior at roughly
+0.3 gbm / 0.7 tabpfn and beat pure TabPFN on every partition. That was wrong and
+is withdrawn: the 0.3/0.7 figure came from a different comparison — a
+z-score-normalised blend of our own two arms on our branch — and was carried
+over here, where the partner is this repo's `gbm`, without being re-measured. At
+0.3 the blend is in fact below pure TabPFN. Apologies to anyone who acted on it.
+
+The same holds for every other shared direction, swept the same way: `ernie`,
+`pooled`, `ridge` and `struct` all have their optimum at weight zero, and taking
+one cell type at a time the largest effect anywhere is +0.13 against a 0.71
+noise floor. `ernie` and `ridge` are the interesting ones — their errors
+correlate with ours at only 0.47, against 0.77 for the LightGBM-family three —
+but they are too weak for that to pay. `experiments/tabpfn/team_directions.py`
+on branch `fazbear` reproduces all of it.
+
+One thing worth keeping out of that null: the largest +0.13 is `gbm`, `pooled`
+and `struct`, all three, on **hepa**. Three independent LightGBM-family
+directions nudge hepatocytes the same way, which is the same signal as our own
+"leave hepa on LightGBM". Different code, different people, same conclusion.
 
 ## Caveats, because this one has strings attached
 
