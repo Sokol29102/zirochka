@@ -116,8 +116,20 @@ treat 0.7 as a direction and not as a fitted constant.
   further sweeping.
 * The blend weight and the calibration lambda are both chosen with the labels
   in hand, the same way every other number on this project is, so the absolute
-  totals carry the same optimism as the existing ones. The paired differences do
-  not.
+  totals carry the same optimism as the existing ones.
+* **Pairing does not remove selection bias, and an earlier version of this note
+  claimed that it does.** Pairing removes partition-to-partition variance -- the
+  reason a paired difference has a tighter band than two absolute totals -- and
+  nothing else. It does not address choosing a configuration on the same
+  out-of-fold predictions the configuration is then scored on. Where an arm was
+  picked as the best of several on these very numbers, its margin is optimistic
+  even though it is paired: the three-way cell-type assignment was the best of
+  27 combinations scored on this cache, so its +0.34 edge over the next
+  assignment carries that optimism and should not be read as a measured gain.
+  The arms compared one-for-one against a baseline fixed in advance -- the
+  estimator swaps -- do not have this problem, which is why they are the ones
+  quoted. A paired difference is protected against partition luck, not against
+  having been chosen.
 
 ## The full architecture, measured
 
@@ -314,9 +326,26 @@ machine as every other arm here, so the comparison is paired within one cache.
 Putting the full architecture behind TabICL's hepatocyte head is worth
 **+0.023**, which is zero: an order of magnitude inside the +-0.2 band. The
 assignment does not change, the winner is the same in both scoring modes, and
-the simpler of the two -- bare direct heads on hepatocytes -- can be shipped
-with no measurable loss. That is the better arm to ship for a reason beyond the
-score, since it is the one with less machinery between the input and the number.
+the simpler of the two -- bare direct heads on hepatocytes -- would cost nothing
+measurable against the more elaborate one.
+
+**It is not, however, what we ship, and this paragraph previously implied it
+was.** `scripts/train.py` exposes three arms -- `lgbm`, `tabpfn` and the default
+`tabpfn-hybrid` -- and TabICL appears in no production module and in neither
+requirements file. A TabICL arm is therefore *measured here and not buildable
+from a clean clone*, and the shipped configuration is `tabpfn-hybrid`: TabPFN on
+mtubes and tcell, LightGBM on hepatocytes, 39.923 internal / 38.577 official,
++2.152 over the frozen LightGBM baseline, verified end to end from a fresh clone
+on 2026-12-20.
+
+The decision not to wire TabICL in was taken on the merits rather than on the
+clock, and follows directly from the selection-bias correction above: the
+TabICL-hepa arm's +0.34 edge over the shipped arm comes from the best of 27
+cell-type assignments scored on this same cache, so it is exactly the kind of
+margin that correction says may not be read as measured. Trading a verified arm
+for a selection-biased one is a bad trade at any hour. The honest statement for
+the write-up is that a TabICL hepatocyte head measured slightly better and was
+not shipped.
 
 Worth recording separately: **all-TabICL reaches +1.854**, about 74 % of the
 best arm's gain, under BSD 3-Clause alone. If the Prior Labs attribution and

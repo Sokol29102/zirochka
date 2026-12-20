@@ -136,3 +136,31 @@ needed to explain the observed rho -- 4x to 16x the assumed one), the ceiling on
 all four blocks in the scorer's own units rather than S2 alone, the ladder over
 four readings of "15 % RSD", and the correction that within-cluster spread is an
 upper bound on sigma rather than a lower one.
+
+## Independent corroboration from the literature
+
+*Added 2026-12-20. Corroboration of the pattern, not evidence about IRES.*
+
+Nguyen et al., **"Current limitations in predicting mRNA translation with deep
+learning models"**, *Genome Biology* 25, 2024, doi
+[10.1186/s13059-024-03369-6](https://doi.org/10.1186/s13059-024-03369-6),
+reports four things that line up with what this project measured independently:
+
+* deep models performed well *within* their original experimental dataset and
+  generalised poorly to other datasets;
+* increasing architectural complexity did not resolve the generalisation gap;
+* simple linear models matched deep models on cross-system prediction;
+* **high measurement reproducibility did not imply cross-system
+  predictability** -- which is the same dissociation this note reaches from the
+  other side, that the assay's own reproducibility does not bound what a
+  sequence model can achieve.
+
+Two limits on how far this may be carried. It concerns **conventional
+cap-dependent translation, not IRES-mediated initiation**, so it corroborates a
+pattern rather than establishing an IRES-specific mechanism. And it is evidence
+about transfer *between experimental systems*, whereas our grouped CV measures
+transfer between homology clusters inside one system -- the related question, not
+the same one. Cite it as independent support for the interpretation that
+reliable measurements, strong models and extensive feature engineering do not
+together establish that a sequence-to-activity relationship will generalise.
+Do not cite it as a result of ours.

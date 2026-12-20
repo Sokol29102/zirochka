@@ -46,10 +46,26 @@ is dropped from that cell type rather than `-inf`, which would poison every mean
 it enters.
 
 Seed is fixed in `src/ires/seed.py` (20261220) and set at the top of every script.
-Inference on 430 sequences takes 0.7 s; nothing here needs a GPU. Training is
-the only slow step and its cost is dominated by the nested grouped CV that
-`train.py` reports, not by the final fit: 38 s on a 4-core container,
-235 s on a 16-core workstation with other jobs competing for the cores.
+Nothing here needs a GPU: both arms run on CPU, and the TabPFN path pins
+`device="cpu"` explicitly in `src/ires/tabpfn_model.py`.
+
+**Timings belong to an arm, and the two arms differ by two orders of magnitude.**
+Measured on a 16-core workstation, 2026-12-20, 430 rows:
+
+| | `--estimator lgbm` | `--estimator tabpfn-hybrid` *(default)* |
+|---|---:|---:|
+| `train.py` | 155 s | 1043 s |
+| `predict.py`, 430 rows | **0.6 s** | **162 s** |
+
+The earlier "0.7 s for 430 sequences" was the LightGBM figure and was left
+unlabelled when the TabPFN arm became the default; it understated the default
+path by about 230x. On the laptop the same TabPFN prediction took 759 s, so
+treat 162 s as this workstation's number and not a property of the code.
+
+Training cost is dominated by the nested grouped CV that `train.py` reports,
+not by the final fit; on the LightGBM arm it was 38 s on a 4-core container.
+Inference cost scales with the row count, so a benchmark materially larger than
+430 rows would need re-timing before the deadline rather than after it.
 Re-time both on the machine that will actually run the frozen submission.
 
 **End-to-end check, 2026-12-20.** A clean checkout of this branch was taken to
@@ -61,6 +77,23 @@ joined on guid without complaint. That run used python 3.10 with
 scikit-learn 1.7.2 and lightgbm 4.7.0 -- not the pinned stack below -- and still
 reproduced the score to the printed digits, so the pins are a precaution and not
 a load-bearing requirement.
+
+**The default arm was checked the same way, 2026-12-20.** A second clean clone,
+`tabpfn-hybrid` with `requirements-tabpfn.txt` installed as the two-step install
+above prescribes: `train.py` 1043 s, grouped CV calibrated **39.79/75** on the
+unseeded partition of the machine that ran it; the pickle 99,127,135 bytes
+(99.1 MB -- the TabPFN checkpoints are excluded, as intended); `predict.py`
+430 rows in 162 s; the validator passed; the scorer joined 430 rows on guid.
+So both arms are producible from a fresh clone with the documented commands.
+
+Two notes on that check, so nobody reads more into it than it shows. 39.79 is a
+single unseeded partition, not the 39.92 three-partition mean quoted below, and
+that partition is the one whose split depends on the scikit-learn version (see
+the partition-None note below) -- so the two numbers are not the same quantity
+and their difference is not a discrepancy. And the stand-in benchmark used to
+exercise the chain is drawn from the training table: all 430 of its rows, and
+all 401 of its clusters, are training rows and training clusters, so the score
+it returns is in-sample and says nothing about benchmark performance.
 
 ## Which arm to run
 
@@ -374,7 +407,28 @@ The environment that produced the cached results in `results/tabpfn/` matches
 Under it, partition None's fold assignment hashes to `a951ca7cd965cf19` (sizes
 338/337/337/337/337) and the LightGBM baseline reproduces **bit for bit**: all
 1686 rows, all three cell types, zero difference, 38.2745 internal / 36.9893
-official. So the pinned environment does reproduce the published figures.
+official. So the pinned environment does reproduce the published figures **on
+that machine**.
+
+**Pinning is necessary and not sufficient.** Checked independently on a second
+machine, 2026-12-20, with a venv pinned to `requirements.txt` exactly
+(scikit-learn 1.5.2, numpy 2.1.3, scipy 1.14.1, pandas 2.2.3, lightgbm 4.5.0)
+and `cluster` arriving as `int64`:
+
+| partition | hash on the cache machine | hash on the second machine |
+|---|---|---|
+| **None** | `a951ca7cd965cf19` | **`471bb18014c688e4`** |
+| 101 | `24e6bcce3cc370cc` | `24e6bcce3cc370cc` |
+| 202 | `1a1c13021bbae6bf` | `1a1c13021bbae6bf` |
+
+The two seeded partitions agree exactly, so the repo's own greedy assigner is
+portable across machines and the protocol is sound where it uses it. Partition
+None does not agree, under the pinned versions, and on that machine
+scikit-learn 1.5.2 and 1.7.2 give each other bitwise identical predictions --
+so whatever differs there is not the scikit-learn version and has not been
+identified. Treat partition None as environment-dependent for reasons we cannot
+currently enumerate, which is precisely why the hash check below is the guard
+rather than the version list above.
 
 Three cautions for anyone re-running this elsewhere:
 
