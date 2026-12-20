@@ -161,7 +161,16 @@ def main():
         print()
 
     # The per-cell winner, with its blocks, on the same footing.
-    print("  Best per-cell assignment (TabPFN on mtubes+tcell, LightGBM on hepa):")
+    #
+    # Name the TabPFN source in the label. An earlier wording said only "best
+    # per-cell assignment", and its blocks were read downstream as the
+    # decomposition of the full-architecture headline (+2.152) when they are
+    # the direct-heads one (+1.838). Both sum to their own total exactly; only
+    # the label was wrong, and an unlabelled row invites that mistake again.
+    print("  Best per-cell assignment of DIRECT HEADS "
+          "(tabpfn_direct_nw on mtubes+tcell, lgbm_full on hepa).")
+    print("  NOTE: this is NOT the full-architecture arm. Its blocks sum to "
+          "+1.838, not +2.152.")
     acc = []
     for part in PARTS:
         L, T = load('lgbm_full', part), load('tabpfn_direct_nw', part)

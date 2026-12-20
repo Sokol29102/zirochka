@@ -105,7 +105,12 @@ returns 0.24-0.32, all of it hepa.
 
 ## Where the other 13.5 points actually are
 
-S3 is bounded by the correlation among actives and nothing else. With the
+S3 tracks the correlation among actives closely enough, in our data, to be
+treated as driven by it. That is an empirical observation here, **not a
+mathematical identity**: any increasing transformation of the predictions
+preserves ranks, and so preserves S2 exactly, while changing RMSE and therefore
+S3. The relation below holds under the leaflet's own premise about the spread of
+benchmark actives and under our calibration; it is not a law. With the
 offset at kappa and the best shared lambda,
 `S3_c = 5 * R_hi * (1 - sqrt(1 - r^2)) / (R_hi - R_lo)`, taking the leaflet's own
 premise that the benchmark actives have spread R_hi about kappa. Averaged over

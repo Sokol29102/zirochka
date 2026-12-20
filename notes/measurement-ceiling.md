@@ -1,6 +1,7 @@
 # Does measurement reliability bound block S2?
 
-**Answer: no, and not by a wide margin.** Under the organizers' own noise
+**Answer: no, and not by a wide margin -- but read this as a sensitivity
+analysis, not as a measured ceiling.** Under the organizers' own noise
 assumption a perfect predictor of true activity scores **74.07/75**, and its
 Spearman among true actives is **0.969 / 0.981 / 0.949** (mtubes / tcell /
 hepa). We reach 0.198 / 0.404 / 0.522. Label noise accounts for essentially
@@ -98,7 +99,13 @@ how much of IRES activity is predictable **from sequence alone at this sample
 size**, not how well the activity was measured.
 
 It does not establish an error rate, a count of mislabelled rows, or a
-confidence interval for any single measurement. The model assumes the noise is
+confidence interval for any single measurement. Nor are the inverse figures --
+the RSD that label noise alone would need in order to explain the observed
+correlation, quoted as 4x to 16x the assumed 15 % -- to be read literally. They
+are what the *same* assumed model implies when it is run backwards, so they
+inherit every one of its assumptions; their force is that the shortfall is an
+order of magnitude away from the assumption, not that the assay's true RSD is
+some particular multiple. The model assumes the noise is
 additive on log2, Gaussian, independent of activity and independent between
 rows. A systematic error -- batch, plasmid prep, position on the plate -- breaks
 the independence assumption and would lower the real ceiling, and nothing in
