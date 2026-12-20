@@ -40,6 +40,13 @@ def main() -> int:
                          "that cell type's labels are used for training.")
     args = ap.parse_args()
 
+    if args.only_cell and args.model != "gbm":
+        # Only `gbm` takes `cells`. Any other model is handed a y dict with one
+        # key and raises KeyError deep inside its fit -- a bad error to read at
+        # 11:00 on submission day.
+        ap.error(f"--only-cell needs a model that can be restricted to one cell "
+                 f"type; {args.model!r} cannot. Use --model gbm.")
+
     set_global_seed()
     cells = (args.only_cell,) if args.only_cell else CELLS
     # The bonus pays 3/3/3 for one cell type, not the main task's 7/6/5.

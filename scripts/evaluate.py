@@ -48,6 +48,12 @@ def main() -> int:
     if args.model != "gbm" and (args.delta_weight is not None
                                 or args.actives_weight is not None):
         ap.error("--delta-weight and --actives-weight apply to --model gbm only")
+    if args.only_cell and args.model != "gbm":
+        # Only `gbm` takes `cells`. Any other model is handed a y dict with one
+        # key and raises KeyError deep inside its fit -- a bad error to read at
+        # 11:00 on submission day.
+        ap.error(f"--only-cell needs a model that can be restricted to one cell "
+                 f"type; {args.model!r} cannot. Use --model gbm.")
 
     seed = set_global_seed()
     cells = (args.only_cell,) if args.only_cell else CELLS
