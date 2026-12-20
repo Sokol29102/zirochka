@@ -206,12 +206,18 @@ Inference cost scales with row count: a benchmark materially larger than 430
 rows needs re-timing. Nothing requires a GPU; the TabPFN path pins
 `device="cpu"`. The pickle is 99.1 MB and excludes the checkpoints.
 
-**One known reproducibility limit.** Partition None is unseeded and calls
-scikit-learn's `GroupKFold` directly; the seeded partitions use this repo's own
-assigner. A second machine pinned to `requirements.txt` exactly reproduces both
-*seeded* partitions by hash and does **not** reproduce partition None, while
-scikit-learn 1.5.2 and 1.7.2 agree bitwise there — so the cause is not the
-library version and is unidentified. Quote the three-partition mean, never
+**One reproducibility limit, now explained.** Partition None is unseeded and
+calls scikit-learn's `GroupKFold` directly; the seeded partitions use this
+repo's own assigner. Two machines pinned to `requirements.txt` identically
+reproduced both *seeded* partitions by hash and disagreed on partition None.
+The cause is not the library version: `GroupKFold` orders groups with
+`np.argsort(n_samples_per_group)[::-1]` under numpy's default **unstable**
+quicksort, 1446 of our 1522 clusters are singletons so nearly every key is
+tied, and numpy 2.x picks its integer-sort code path from the CPU's
+instruction set. Disabling AVX-512 on the machine that has it reproduces the
+other machine's split and its predictions bit for bit — 38.27452 internal,
+36.98925 official, max absolute difference 0.0 — while a stable sort and a
+heapsort each give a third and fourth answer. Quote the three-partition mean, never
 partition None's column alone; the fold-hash check is the guard.
 
 ---
@@ -251,8 +257,26 @@ chose not to wire it in: its +0.34 edge is the best of 27 assignments scored on
 the same cache, which is exactly the margin our own selection-bias correction
 says may not be treated as measured. Trading a verified arm for a
 selection-biased one is a bad trade. Recorded honestly rather than quietly
-dropped — an all-TabICL arm also reaches +1.854 under BSD 3-Clause alone, which
-is what a licence-free submission would cost.
+dropped. Two later measurements refine it. The full architecture behind that
+TabICL head is worth **+0.023** over bare direct heads, i.e. nothing, so if the
+arm were ever shipped the **simpler** version is the one to ship — less
+machinery between input and number at no measurable cost. And an all-TabICL arm
+reaches **+1.854** under BSD 3-Clause alone, about 74 % of the shipped gain:
+dropping TabPFN entirely, and with it every pretrained-model licence
+obligation, costs **0.66 internal and 0.62 official**. That is the fallback if
+the judges rule pretrained tabular foundation models out of scope, which
+section 7 lists as a question we cannot close ourselves.
+
+**The bonus entry stands apart from the 75.** The single-cell-type specialists
+score 2.01 / 3.53 / 4.50 out of 9 on myotubes, T cells and hepatocytes, and
+they add nothing to the main submission: an honest out-of-fold blend is
+**-0.29**, negative on all three partitions, with the inner fit choosing a
+weight of 0.00-0.05 itself, and the peeking ceiling is +0.02. The two models
+are not independent — error correlation 0.77 to 0.99, hepatocyte residuals
+agreeing to 0.986-0.994 — and the specialist's prediction is reconstructible
+from the existing 107 features out of fold at R-squared 0.89-0.95. The same
+mechanism as every other derived quantity we tried: a second view built from
+the same features on the same rows is a rotation of the first.
 
 **Licensing.** TabPFN and its checkpoints are under the Prior Labs License 1.1
 (Apache 2.0 plus an attribution clause): a verbatim copy ships with the

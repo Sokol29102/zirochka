@@ -471,13 +471,44 @@ and `cluster` arriving as `int64`:
 | 202 | `1a1c13021bbae6bf` | `1a1c13021bbae6bf` |
 
 The two seeded partitions agree exactly, so the repo's own greedy assigner is
-portable across machines and the protocol is sound where it uses it. Partition
-None does not agree, under the pinned versions, and on that machine
-scikit-learn 1.5.2 and 1.7.2 give each other bitwise identical predictions --
-so whatever differs there is not the scikit-learn version and has not been
-identified. Treat partition None as environment-dependent for reasons we cannot
-currently enumerate, which is precisely why the hash check below is the guard
-rather than the version list above.
+portable across machines and the protocol is sound where it uses it.
+
+**The cause of the partition-None disagreement is the CPU, through numpy's sort
+dispatch.** `GroupKFold` orders groups with
+
+    indices = np.argsort(n_samples_per_group)[::-1]
+
+(scikit-learn 1.5.2, `model_selection/_split.py`) using numpy's default
+quicksort, which is **not stable**. In this dataset 1446 of the 1522 clusters
+are singletons -- 49 of size 2, and only 27 larger -- so nearly every sort key
+is tied, and the order numpy happens to return for tied keys decides almost the
+whole fold assignment. numpy 2.x dispatches integer `argsort` to a vectorised
+implementation whose code path is chosen from the CPU's instruction set, and
+the AVX-512 path returns a different permutation of equal keys than the
+AVX2/SSE path.
+
+Demonstrated on the second machine, which has the AVX-512 (Ice Lake) feature
+set, with nothing changed but that dispatch:
+
+| run | fold hash | partition-None total |
+|---|---|---:|
+| as shipped, AVX-512 active | `471bb18014c688e4` | 37.799 |
+| `NPY_DISABLE_CPU_FEATURES="AVX512F ... AVX512_ICL"` | **`a951ca7cd965cf19`** | **38.2745** |
+
+With AVX-512 disabled the second machine reproduces the cache machine's split
+*and* its predictions **bit for bit** -- all 1686 rows, all three cell types,
+max absolute difference 0.0, 38.27452 internal and 36.98925 official, the
+published figures exactly. Forcing `kind="stable"` instead gives a third hash
+(`1b88166666849f40`) and `kind="heapsort"` a fourth (`814e86caa9027c9c`),
+confirming that the tie order alone is what moves.
+
+So the pinned version list was never the variable, and two machines pinned
+identically will still disagree here if their CPUs differ. To reproduce the
+published partition-None figures on an AVX-512 machine, set that environment
+variable; the seeded partitions need nothing, because the repo's own assigner
+shuffles groups with a seed instead of sorting tied counts and so never reaches
+the unstable path. The hash check below remains the guard: it is what tells you
+which split you have, whatever the cause.
 
 Three cautions for anyone re-running this elsewhere:
 

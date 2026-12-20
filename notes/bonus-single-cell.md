@@ -127,3 +127,28 @@ pretrained tabular foundation models out of scope, the bonus entry stands.
 About a minute per cell type on a 16-core workstation, three partitions
 included. The main submission path is untouched: `scripts/train.py` and
 `scripts/predict.py` are unchanged and `src/ires/` gains no name.
+
+---
+
+## The specialists add nothing to the main entry
+
+Asked and answered, so that nobody tries it later: blending the single-cell
+specialists into the main submission does not help.
+
+* **Honest out-of-fold blend: -0.29**, negative on all three partitions. The
+  weight is fitted on four folds and applied to the fifth, and the inner fit
+  chooses **0.00 to 0.05** for itself -- the procedure declines the specialist
+  without being told to.
+* **The peeking ceiling is +0.02.** Even choosing the weight with the labels in
+  hand, which is exactly the selection-on-the-outcome error this project has
+  corrected twice, there is nothing to take.
+* **The two are not independent.** Error correlation runs 0.77 to 0.99, and on
+  hepatocytes the residuals agree to **0.986-0.994**.
+* **The specialist is not new information.** Its prediction is reconstructible
+  from the existing 107 features out of fold at **R-squared 0.89 to 0.95**.
+
+This is the same mechanism as every other derived quantity tried this week, and
+it is recorded in `README.md` under limitations: a second view built from the
+same features on the same rows is a rotation of the first, and a blend weight
+fitted honestly finds that out. The specialist earns its 9 bonus points as a
+separate entry; it has nothing to contribute to the 75.

@@ -364,3 +364,48 @@ Worth recording separately: **all-TabICL reaches +1.854**, about 74 % of the
 best arm's gain, under BSD 3-Clause alone. If the Prior Labs attribution and
 naming requirements ever became unacceptable, that is what the licence-free
 submission would cost -- 0.66 points internal, 0.62 official.
+
+---
+
+## Two closing results on TabICL (2026-12-20)
+
+Both were measured after the arm table above was written. Neither changes what
+is shipped: the shipped configuration is `tabpfn-hybrid`, and the TabICL arm
+remains **measured and not shipped**, for the selection-bias reason recorded
+earlier in this file.
+
+### If the TabICL arm were ever shipped, ship the simpler one
+
+Putting the full architecture behind the TabICL hepatocyte head is worth
+**+0.023** over bare direct heads -- nothing, against a between-partition
+spread near 0.46 and a between-fold spread near 1.2. So the delta heads, the
+actives heads and the hepa classifier buy nothing on top of that head.
+
+The conclusion is the opposite of the usual one: if that arm is ever shipped,
+ship the **simpler** version. Less machinery between the input and the number,
+at no measurable cost, is worth having for its own sake -- fewer fitted
+components, fewer constants chosen on the labels, less to explain and less to
+go wrong on a machine we have not tested.
+
+### The price of owing no pretrained-model licence at all
+
+`REPORT.md` lists pretrained-model eligibility as an open question we cannot
+close: TabPFN v2.2.1 ships under the Prior Labs License 1.1, and whether the
+judges count a pretrained tabular foundation model as in scope is their call,
+not ours.
+
+Pure TabICL is the answer if they rule it out. TabICL 2.2.1 is **BSD 3-Clause**
+-- an ordinary permissive licence with no model-specific terms -- and it is
+worth **+1.854** against the LightGBM production baseline, about **74 %** of
+the best arm's gain.
+
+| submission | internal | official | licence obligations |
+|---|---:|---:|---|
+| `tabpfn-hybrid` (shipped) | 39.923 | 38.577 | Prior Labs License 1.1 |
+| pure TabICL | 39.624 | 38.326 | BSD 3-Clause only |
+| LightGBM only | 37.770 | 36.606 | none |
+
+So dropping TabPFN entirely costs **0.66 internal and 0.62 official**, not the
+whole gain. That is the fallback to reach for if the Prior Labs model is ruled
+out of scope, and it is cheap enough to be worth stating plainly rather than
+leaving as a worry.
