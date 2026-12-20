@@ -85,8 +85,20 @@ def make(name: str, seed: int, **kwargs):
     if name == "struct":
         from ires.models.struct import StructModel
         return lambda: StructModel(params=params, **kwargs)
-    raise ValueError("paired comparison supports gbm, pooled, shared, struct; "
-                     f"got {name!r}")
+    # Anything else discovered by filename, as long as it takes `params`. The
+    # `bag*` models read `params["random_state"]` as the *base* of their seed
+    # block rather than as one seed, so consecutive bases give disjoint blocks
+    # and a multi-seed run here really does compare independent ensembles.
+    from ires.models import MODELS, build
+    if name in MODELS:
+        try:
+            return build(name, params=params, **kwargs)
+        except TypeError as exc:
+            raise ValueError(
+                f"{name!r} does not take a `params` dict, so its LightGBM seed "
+                "cannot be overridden; a paired seed sweep needs that"
+            ) from exc
+    raise ValueError(f"unknown model {name!r}; choose from {MODELS}")
 
 
 def fold_scores(X, y, groups, factory, n_splits: int):
