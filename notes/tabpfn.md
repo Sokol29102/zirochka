@@ -102,11 +102,16 @@ treat 0.7 as a direction and not as a fitted constant.
 
 ## What this does not settle
 
-* The full architecture was **not** run with TabPFN inside it. The delta heads,
-  the actives heads and the hepa classifier are what take production LightGBM
-  from 37.22 to 37.77, and TabPFN was given none of them. `TabPFNFull` is
-  written and untested, so the +1.72 against production understates rather than
-  overstates what a TabPFN pipeline could do.
+* The full architecture was **not** run with TabPFN inside it *in the figures in
+  this section*. The delta heads, the actives heads and the hepa classifier are
+  what take production LightGBM from 37.22 to 37.77, and TabPFN was given none
+  of them here, so the +1.72 against production understates rather than
+  overstates what a TabPFN pipeline could do. **Superseded below:** `TabPFNFull`
+  was written and untested when this bullet was first published, and it has
+  since been measured -- see "The full architecture, measured", where
+  `tabpfn_full` reaches +2.053 against the same baseline. The sentence is kept
+  so the earlier figures stay readable in their own terms, not because the class
+  is still untested.
 * `n_estimators=1`. The default is 4 and was not affordable here (3x the time);
   whether it helps is unmeasured.
 * Everything is grouped CV on the training table in `r_hi=fold` mode, the
