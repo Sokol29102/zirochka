@@ -1,5 +1,12 @@
 # IRES activity prediction — KSE Winter Omics Hackathon 2026 (YP Biotech)
 
+*This file documents the submitted pipeline: the default estimator, the
+fallback, the bonus entry and the commands that were verified end to end from a
+clean clone. The project's original bilingual documentation is preserved
+alongside it — [`README.uk.md`](README.uk.md) (українською) and
+[`README.en.md`](README.en.md) — and covers the package layout under `ires/`,
+the model-plugin system, the CLI and the test suite.*
+
 Predicts IRES activity relative to a PV IRES reference in three cell types
 (`mtubes`, `tcell`, `hepa`) from sequence alone.
 
