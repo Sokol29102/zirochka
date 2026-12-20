@@ -1,0 +1,16 @@
+# Only for the default (TabPFN) arm. The LightGBM fallback needs none of this:
+# `python scripts/train.py ... --estimator lgbm` runs on requirements.txt alone.
+#
+# Built with PriorLabs-TabPFN. TabPFN and its checkpoints are under the Prior
+# Labs License 1.1; see LICENSE-PriorLabs-TabPFN.txt.
+#
+# 2.2.1 is pinned deliberately: it is the last release of the v2 line. The 10.x
+# line requires a Prior Labs account and a one-time licence-acceptance token
+# before it will download weights, which a frozen submission must not depend on.
+#
+# torch is the CPU build; no GPU is used or needed. Install it from the CPU
+# index to avoid pulling the ~2.5 GB CUDA wheels:
+#   pip install torch --index-url https://download.pytorch.org/whl/cpu
+#   pip install -r requirements-tabpfn.txt
+tabpfn==2.2.1
+torch>=2.1,<3

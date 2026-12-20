@@ -3,10 +3,20 @@
 Predicts IRES activity relative to a PV IRES reference in three cell types
 (`mtubes`, `tcell`, `hepa`) from sequence alone.
 
+Model name: **TabPFN-IRES-Ensemble**.
+
+> **Built with PriorLabs-TabPFN.**
+> The default arm uses the pretrained TabPFN v2 tabular model, distributed by
+> Prior Labs under the Prior Labs License 1.1 (Apache 2.0 plus an attribution
+> clause). A verbatim copy is in [LICENSE-PriorLabs-TabPFN.txt](LICENSE-PriorLabs-TabPFN.txt).
+> The LightGBM-only arm uses none of it and is selectable with
+> `--estimator lgbm`.
+
 ## Reproduce
 
 ```bash
 conda env create -f environment.yml && conda activate ires     # or: pip install -r requirements.txt
+pip install -r requirements-tabpfn.txt                         # only for the default arm
 python scripts/train.py   <path>/WinOmicsHack_YP_IRES_train.tsv --out models/final.pkl
 python scripts/predict.py --model models/final.pkl --template <benchmark>.csv --out submission_Team.csv
 python scripts/validate_submission.py submission_Team.csv --template <benchmark>.csv
@@ -52,7 +62,39 @@ scikit-learn 1.7.2 and lightgbm 4.7.0 -- not the pinned stack below -- and still
 reproduced the score to the printed digits, so the pins are a precaution and not
 a load-bearing requirement.
 
+## Which arm to run
+
+`--estimator` picks the model family. The default is the best configuration
+measured; the LightGBM arm is the fallback and needs neither torch nor TabPFN
+nor any downloaded checkpoint, so a machine with only `requirements.txt` can
+still build a submission.
+
+| `--estimator` | what it is | grouped-CV total |
+|---|---|---:|
+| `tabpfn-hybrid` *(default)* | TabPFN on mtubes + tcell, LightGBM on hepa | **39.92** |
+| `tabpfn` | TabPFN on all three cell types | 39.82 |
+| `lgbm` | LightGBM only — the fallback, unchanged | 37.77 |
+
+Means over three shuffled grouped-CV partitions, `R_hi` mode `fold`. The default
+beats the fallback by **+2.152**, positive on every partition
+(+2.395 / +2.285 / +1.776) against a between-partition spread of about +-0.46.
+Hepatocytes stay on LightGBM because they are the one cell type where TabPFN
+loses; that margin is itself inside the noise band, so it is kept as
+corroboration of a known finding and not claimed as a gain. Full numbers,
+per-block deltas and the caveats are in [notes/tabpfn.md](notes/tabpfn.md), the
+shipping constraints in [notes/tabpfn-shipping.md](notes/tabpfn-shipping.md),
+and the audit of the comparison in `experiments/tabpfn/verify.py`.
+
+Two things the TabPFN arm needs, neither of which is a network call at
+inference time: the checkpoints must be in the TabPFN cache (71 MB, fetched
+once from HuggingFace; relocate with `TABPFN_MODEL_CACHE_DIR`), and
+`TABPFN_DISABLE_TELEMETRY=1` should be set, because the package otherwise posts
+usage events. A full fit and predict under `HF_HUB_OFFLINE=1` is confirmed to
+work from cache.
+
 ## Current grouped-CV score
+
+The LightGBM fallback arm, which is what the rest of this README documents:
 
 ```
 S1 13.38/21   S2 6.84/18   S3 1.49/15   S4 16.09/21   = 37.80/75

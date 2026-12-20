@@ -65,10 +65,35 @@ HEPA_CLASSIFIER_WEIGHT = 0.30
 
 
 def build_model() -> IresModel:
+    """The LightGBM-only arm. Unchanged, and reachable with --estimator lgbm.
+
+    Kept bit-identical on purpose: this project's measurement protocol compares
+    paired arms, and an "unchanged" arm that silently stopped being bit-identical
+    would make every past number non-comparable.
+    """
     return IresModel(DELTA_WEIGHT, ACTIVES_WEIGHT,
                      rank_targets=RANK_TARGETS, delta_objective=DELTA_OBJECTIVE,
                      hepa_delta_weight=HEPA_DELTA_WEIGHT,
                      hepa_classifier_weight=HEPA_CLASSIFIER_WEIGHT)
+
+
+def build_hybrid():
+    """The default arm: TabPFN's full architecture on mtubes and tcell,
+    LightGBM on hepa. 39.923/75 against this baseline's 37.770 in grouped CV,
+    +2.152, positive on every partition -- see notes/tabpfn.md and the audit in
+    experiments/tabpfn/verify.py.
+
+    Built with PriorLabs-TabPFN (Prior Labs License 1.1; see
+    LICENSE-PriorLabs-TabPFN.txt).
+    """
+    from ires.tabpfn_model import HybridModel
+    return HybridModel()
+
+
+#: --estimator picks the arm. `lgbm` is the fallback and needs none of torch,
+#: TabPFN or the checkpoint cache, so the LightGBM submission stays buildable on
+#: a machine that has only requirements.txt installed.
+ESTIMATORS = {"tabpfn-hybrid": build_hybrid, "tabpfn": None, "lgbm": build_model}
 
 
 def main() -> int:
@@ -76,7 +101,18 @@ def main() -> int:
     ap.add_argument("train")
     ap.add_argument("--out", default="models/final.pkl")
     ap.add_argument("--splits", type=int, default=5)
+    ap.add_argument("--estimator", choices=sorted(ESTIMATORS), default="tabpfn-hybrid",
+                    help="tabpfn-hybrid (default, best measured): TabPFN on "
+                         "mtubes+tcell and LightGBM on hepa. tabpfn: TabPFN on "
+                         "all three. lgbm: the LightGBM-only fallback, which "
+                         "needs no torch and no checkpoint.")
     args = ap.parse_args()
+    if args.estimator == "tabpfn":
+        from ires.tabpfn_model import TabPFNIresModel
+        build = TabPFNIresModel
+    else:
+        build = ESTIMATORS[args.estimator]
+    print(f"estimator: {args.estimator}")
 
     set_global_seed()
     df = load_train(args.train)
@@ -85,7 +121,7 @@ def main() -> int:
 
     t0 = time.time()
     oof = oof_predictions(X, y, df["cluster"].to_numpy(),
-                          build_model, args.splits)
+                          build, args.splits)
     centers, grid_lam = fit_calibration(oof, y)
     lam = LAMBDA
     print(f"calibration: lambda={lam} (grid on the pooled OOF would take "
@@ -100,12 +136,13 @@ def main() -> int:
           f"{np.array2string(folds, precision=2)}")
     print("   a difference under about 1 point is inside this spread")
 
-    model = build_model().fit(X, y, groups=df["cluster"].to_numpy())
+    model = build().fit(X, y, groups=df["cluster"].to_numpy())
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     with out.open("wb") as fh:
         pickle.dump({"model": model, "centers": centers, "lambda": lam,
-                     "seed": SEED, "feature_names": list(X.columns)}, fh)
+                     "seed": SEED, "feature_names": list(X.columns),
+                     "estimator": args.estimator}, fh)
     print(f"wrote {out} ({time.time()-t0:.0f}s total)")
     return 0
 

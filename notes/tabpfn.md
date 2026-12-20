@@ -177,3 +177,48 @@ What the audit confirms:
    for `tabpfn_full`, 0.30 for `tabpfn_direct_nw`);
 4. per-block S1-S4 deltas are reported above, and every arm's total has the same
    sign on all three partitions.
+
+## Does the gain transfer, or is it the length artefact again?
+
+The known biggest artefact here is that the model partly reads sequence length,
+so the question is whether the +2.15 lives in the same place.
+`experiments/tabpfn/where_the_gain_is.py` cuts it three ways.
+
+**By held-out fold, the gain is as consistent as anything measured on this
+project: 15 of 15 folds improve**, across all three partitions. Mean +1.973,
+sd 1.431, worst fold +0.992, best +6.478. Not one held-out group goes the wrong
+way.
+
+**Per-row, it is not a length effect.** Spearman between sequence length and the
+per-row improvement in absolute error is **-0.145** over 1686 rows -- slightly
+negative, i.e. if anything the longer sequences improve a little less.
+
+**By length quartile the totals look alarming, and the alarm is an artefact of
+the cut, not of the model:**
+
+| band | rows | mean delta | mtubes actives | tcell actives | hepa actives |
+|---|---:|---:|---:|---:|---:|
+| 300-423 nt | 417 | +0.19 | **0 (0%)** | **0 (0%)** | 266 (64%) |
+| 423-619 nt | 425 | **-1.99** | 11 (3%) | 18 (4%) | 233 (55%) |
+| 619-745 nt | 412 | +0.50 | 110 (27%) | 173 (42%) | 158 (38%) |
+| 745-1000 nt | 432 | **+4.21** | 86 (20%) | 109 (25%) | 238 (69%) |
+
+Blocks S2 and S3 are scored on true actives only, and the actives are not spread
+evenly across length: **the shortest quartile has zero mtubes and zero tcell
+actives**, and the second has 11 and 18. There is nothing to rank in those
+bands, so there is nothing to win or lose in them either; the -1.99 is computed
+on 11 and 18 active rows and is noise. "The gain is concentrated in the long
+bands" is in large part a statement about where the actives are.
+
+That same table is the cleanest statement of the length artefact itself: length
+separates active from inactive almost perfectly for mtubes and tcell (0 % active
+below 423 nt against 27 % and 42 % at 619-745 nt). The model reads length
+because in this dataset length really does predict activity.
+
+**What this does and does not license us to say.** It says the gain is robust
+across held-out homology groups -- 15/15 -- and is not correlated with length at
+the row level. It does not say the benchmark will show +2.15: if the benchmark's
+length distribution is shifted short, it will hold fewer actives and S2 will be
+small for every model, ours included. That shifts the whole score, not the gap
+between the two arms, but it is a real reason not to quote +2.15 as a benchmark
+expectation.
