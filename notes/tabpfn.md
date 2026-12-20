@@ -262,3 +262,38 @@ Two things worth keeping out of this null:
 Caveat that applies to the whole table: this is one partition, and the blend
 weights are chosen on the same out-of-fold predictions they are scored on. That
 bias inflates gains, so it makes a null safer, not weaker.
+
+## The number we may quote outside the repo
+
+Everything above is internal `fold` mode. The only figure ever quoted outside is
+official `leaflet` mode. Measured, not bridged -- `experiments/tabpfn/official_mode.py`:
+
+| arm | internal | **official** | gap |
+|---|---:|---:|---:|
+| LightGBM production (frozen) | 37.770 | **36.606** | 1.165 |
+| TabPFN, all cells | 39.823 | **38.443** | 1.380 |
+| TabPFN + TabICL on hepa | 40.263 | **38.926** | 1.337 |
+
+36.606 is the 36.6 we had already quoted, so the two accounts reconcile.
+Official-mode gain over the frozen production: TabPFN **+1.837**, the three-way
+arm **+2.321**, positive on all three partitions.
+
+The gap is not a constant, which is why subtracting the old ~1.2 would have been
+wrong: it would have overstated TabPFN by about 0.18.
+
+**The ranking does not change.** All 27 per-cell assignments scored in both
+modes come out in the same order, top six identical, same winner. No surprise
+waiting in the presentation.
+
+**What is surprising is where official S3 comes from.** In `leaflet` mode S3
+collapses -- 1.50 to 0.34 for LightGBM -- and on hepa RMSE alone **LightGBM is
+still the best of the three** (0.335 against TabPFN's 0.187 and the three-way's
+0.230). So TabPFN's official-mode S3 gain is not hepa at all: it is mtubes and
+tcell no longer clipping, which contribute about nothing for LightGBM and about
+0.32 of the three-way's 0.55. The TabICL hepa swap is therefore worth *more* in
+official mode than internally, +0.483 against +0.440 -- the arm we picked looks
+slightly better under the constants we are allowed to quote, not worse.
+
+Caveat that belongs beside every number here: official *constants*, on our own
+grouped CV over the training split. The organizers score on their own held-out
+benchmark. This is the best estimate we can make ourselves, not a standing.
